@@ -9,7 +9,7 @@
 <title>ひと呼吸 — Shinkokyu</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=4">
-<script src="score.js?v=4" type="module"></script>
+<script src="score.js?v=5" type="module"></script>
 </head>
 <body>
 <header>
@@ -62,7 +62,7 @@
 <div id="context"><p id="sample"></p><button id="expand">前後を聴く</button></div>
 <p id="exampleText"></p>
 </section>
-<div id="measure"><p id="overviewStats" aria-live="off"></p><button id="inspect" disabled>解析を別タブで開く ↗</button></div>
+<div id="measure"><p id="overviewStats" aria-live="off"></p><button id="inspect" disabled>解析と打鍵の再生を別タブで開く ↗</button></div>
 <p role="alert" id="linkError"></p>
 <figure>
 <svg id="chart" role="img" aria-label="21人の平均呼吸波形を時間軸上で比較"></svg>
@@ -115,6 +115,7 @@
 <p>作業前の安静記録は時刻から仮対応させました。No. 01〜21 は平均と共通の番号です。No. 22・23 は安静時にフレームの欠落があり、平均から外した記録です。</p>
 <p>波形を押すとその位置に移動します。下のバーは比較例では抜粋区間、通し再生では記録全体を示します。濃い点は推定吸気末、白い点は推定呼気末です。灰色は体動の可能性がある区間、空白は未計測・欠測で、いずれも音を休みます。無音が息止めを意味するとは限りません。</p>
 <h3>音を聴き分ける</h3>
+<p>解析タブで「再生」を押すと、呼吸に重ねて打鍵のリズムを聴けます。打鍵音は長押しの自動反復を除き、記録した一打ごとに合成しています。胸の動きが欠測している間も打鍵音は鳴ります。入力の前後を聴き比べるには、移動先で「停止」か「再開」を選び、矢印で場面を探して「区間の頭から」を押してください。</p>
 <p>Attack は山と谷で短い音を鳴らします。Flow は線の傾きを音の高さに変えます。上りが急なほど高く、下りが急なほど低く、山と谷では同じ基準音に戻ります。</p>
 <p>速度と音高の対応は <a href="https://pubmed.ncbi.nlm.nih.gov/12570096/" target="_blank" rel="noopener noreferrer">Bruce N. Walker（2002）</a> を参考にしています。呼吸への応用と音域は本作で設計しました。</p>
 <details><summary>平均の求め方</summary><p>開始30秒後から終了5秒前までの、推定呼気末から次の呼気末までを対象にしました。体動、記録の欠落、画面フォーカスの切替を含む区間を除き、周期1.5秒超8秒未満、吸気・呼気が各0.35秒超の波形を使いました。</p><p>各人の吸気・呼気の長さを別々に平均しました。形は各相の時間と高さを揃えてから平均し、平均の長さに戻しました。全体では21人を等しく重み付けしています。秒数はそれぞれ小数第2位に丸めています。</p></details>

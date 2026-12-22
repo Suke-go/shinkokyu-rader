@@ -1,12 +1,83 @@
 import {stats,periods,within,describe,fmt} from './stats.js';
-import {plot,clock} from './recording.js?v=3';
+import {plot,clock,playTrace,lower} from './recording.js?v=5';
+import {Player} from './sound.js';
 import {groupView} from './group.js';
 const $=s=>document.querySelector(s);
 const blue='#234e9b', gray='#77899d',clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const follow=$('#follow'),overview=$('#overviewPlot'),trace=$('#detail'),time=$('#time');
 let port,data,begin,end,at,cursor,events,selected=-1,sync=true,wide=0;
 const source=window.opener;
+const player=new Player(),listen=$('#listen'),voice=$('#voice'),rate=$('#rate');
+const keyLevel=()=>(+$('#tapGain').value/100)**1.6;
+let frame,request=0,shown;
+$('#breathGain').oninput=()=>player.volume(+$('#breathGain').value);
+$('#tapGain').oninput=()=>player.src?.keyVolume(keyLevel());
+function typing(t){
+  if(!data.replay)return;
+  const {keys,frames}=data.replay,ms=Math.floor(t*1000+.0001);
+  const j=lower(keys,ms+1)-1,age=ms-keys[j];
+  let a=0,b=frames.length;
+  while(a<b){const m=(a+b)>>>1;if(frames[m][0]<=ms)a=m+1;else b=m}
+  const state=frames[a-1];
+  if(shown!==state){
+    shown=state;
+    const [,left,right,hidden,pending]=state||[0,0,0,0,0];
+    $('#confirmed').textContent=data.replay.source.slice(left,right)+'·'.repeat(hidden);
+    $('#pending').textContent='·'.repeat(pending);
+  }
+  $('#caret').classList.toggle('hit',age<80);
+  const restart=j>0&&keys[j]-keys[j-1]>=2000;
+  const gap=(keys[j+1]??data.wave.duration*1000)-keys[j];
+  const activity=j<0?'入力前':gap>=2000&&age>=100?'休止 '+(age/1000).toFixed(1)+' 秒':
+    restart&&age<600?'入力を再開':state?.[4]?'変換中':age<500?'打鍵中':'打鍵の合間';
+  if($('#activity').textContent!==activity)$('#activity').textContent=activity;
+}
+function stop(){
+  request++;
+  cancelAnimationFrame(frame);
+  if(player.src){
+    const t=player.src.elapsed;
+    player.stop();focusTime(t);
+  }
+  listen.textContent='▶ 再生';
+}
+function tick(){
+  if(!player.src)return;
+  focusTime(player.src.elapsed);
+  if(at>=end)stop();
+  else frame=requestAnimationFrame(tick);
+}
+async function startPlayback(from){
+  stop();
+  const id=request;
+  $('#audioError').textContent='';
+  try{
+    await player.enable();
+    if(id!==request)return;
+    mode(false);
+    port.postMessage({type:'takeover'});
+    player.volume(+$('#breathGain').value);
+    const t=from>=end-.001?begin:Math.max(from,begin);
+    playTrace(player,data.wave,voice.value,t,end,+rate.value,data.replay?.keys,keyLevel());
+    listen.textContent='Ⅱ 一時停止';
+    tick();
+  }catch{
+    stop();
+    $('#audioError').textContent='音を再生できませんでした。もう一度再生を押してください。';
+  }
+}
+listen.onclick=()=>player.src?stop():startPlayback(at);
+$('#rewind').onclick=()=>startPlayback(begin);
+voice.onchange=rate.onchange=()=>{if(player.src)startPlayback(player.src.elapsed)};
+function jump(t,center=true){
+  const playing=!!player.src;
+  stop();mode(false);
+  if(center)move(t);else focusTime(t);
+  if(playing)startPlayback(at);
+}
+window.addEventListener('pagehide',stop);
 function reset(){
+  stop();
   port?.close();
   document.body.replaceChildren();
   location.replace('./analysis.html?locked#locked');
@@ -17,15 +88,20 @@ if(source&&!location.hash){
     port=e.ports[0];
     port.onmessage=({data:msg})=>{
       if(msg.type==='lock'){reset();return}
+      if(msg.type==='monitor'){
+        stop();
+        if(data&&!sync)receive(false);
+        return;
+      }
       if(msg.type==='view'){
         if(data&&msg.version<=data.version)return;
-        const changed=!data||msg.kind!==data.kind||msg.index!==data.index||msg.title!==data.title||msg.group!==data.group;
+        const changed=!data||msg.context!==data.context||msg.kind!==data.kind||msg.index!==data.index||msg.title!==data.title||msg.group!==data.group;
         if(!sync&&!changed){
           data.version=msg.version;data.at=msg.at;
           data.a=msg.a;data.b=msg.b;data.marks=msg.marks;
           return;
         }
-        data=msg;receive(changed);
+        stop();data=msg;receive(changed);
       }else if(msg.type==='tick'&&msg.version===data?.version&&!data.group){
         data.at=msg.at;
         if(sync){
@@ -38,12 +114,12 @@ if(source&&!location.hash){
   source.postMessage('timeline-ready',location.origin);
   setInterval(()=>{if(source.closed)reset()},750);
 }
-$('#return').onclick=()=>{if(source&&!source.closed)source.focus();else location.href='./'};
+$('#return').onclick=()=>{stop();if(source&&!source.closed)source.focus();else location.href='./'};
 window.onpageshow=e=>{if(e.persisted)reset()};
 function mode(value){
   sync=value;
   follow.setAttribute('aria-pressed',String(sync));
-  follow.textContent=sync?'再生位置に連動中':'再生位置に戻る';
+  follow.textContent=sync?'聴く画面に連動中':'聴く画面に合わせる';
 }
 function receive(changed){
   $('#waiting').hidden=true;
@@ -54,6 +130,9 @@ function receive(changed){
   if(changed)groupView(data);
   if(data.group){groupMeans();return}
   const rest=data.kind==='rest';
+  $('#typing').hidden=$('#tapLabel').hidden=$('#typingNote').hidden=rest;
+  if(changed)voice.value=data.mode;
+  shown=null;
   $('#origin').textContent='記録 '+String(data.index).padStart(2,'0')+'　'+(rest?'安静時':'タイピング中')+(data.title?'　／　'+data.title:'');
   time.max=data.wave.duration;
   $('#kind').closest('label').hidden=rest;
@@ -82,17 +161,18 @@ function choose(step){
     if(step<0)selected--;
   }else selected+=step;
   selected=(selected+events.length)%events.length;
-  mode(false);move(events[selected]);
+  jump(events[selected]);
   $('#ordinal').textContent=(selected+1)+' / '+events.length;
 }
 $('#previous').onclick=()=>choose(-1);
 $('#nextEvent').onclick=()=>choose(1);
 $('#kind').onchange=()=>{listEvents();choose(1)};
-follow.onclick=()=>{if(sync)mode(false);else receive(false)};
-$('#width').onchange=()=>{mode(false);move(at)};
-time.oninput=()=>{mode(false);move(+time.value)};
-overview.onclick=e=>{mode(false);move(data.wave.duration*e.offsetX/overview.clientWidth)};
+follow.onclick=()=>{stop();if(sync)mode(false);else receive(false)};
+$('#width').onchange=()=>jump(at);
+time.oninput=()=>{stop();mode(false);move(+time.value)};
+overview.onclick=e=>jump(data.wave.duration*e.offsetX/overview.clientWidth);
 $('#send').onclick=()=>{
+  stop();
   port.postMessage({type:'seek',at,version:data.version});
   mode(true);source.focus();
 };
@@ -130,6 +210,7 @@ function drawOverview(){
 function focusTime(t){
   at=clamp(t,begin,end);
   cursor(at);
+  typing(at);
   const cycle=data.entry[data.kind].find(([a,b])=>a<=at&&at<b);
   const pos=clock(at)+'　'+(cycle?'この一息は '+fmt(cycle[1]-cycle[0])+' 秒':'周期を判定できない位置');
   $('#readoutText').textContent=pos;
@@ -143,7 +224,7 @@ function draw(){
   time.value=(begin+end)/2;
   drawOverview();
   const counts=task?Array.from({length:Math.ceil(entry.bins.length/4)},(_,i)=>entry.bins.slice(i*4,i*4+4).reduce((a,b)=>a+b,0)):null;
-  cursor=plot(trace,wave,begin,end,counts,data.marks,t=>{mode(false);focusTime(t)});
+  cursor=plot(trace,wave,begin,end,counts,data.marks,t=>jump(t,false));
   const w=trace.clientWidth,h=trace.clientHeight,L=w<540?32:45,R=w-18;
   const X=t=>L+(R-L)*(t-begin)/(end-begin);
   if(task&&end-begin<=120){
@@ -172,7 +253,7 @@ function draw(){
   showTable(rows,false);
   $('#caution').textContent=[s.n<4?'この区間の呼吸が少ないため、ばらつきは参考値です。表示幅を広げると、より多くの呼吸を比較できます。':'',
     data.index>21?'安静記録の一部に欠測があるため、安静時との比較から外しています。':'',
-    '波形を押すとその時刻に固定できます。'].filter(Boolean).join(' ');
+    '波形を押すとその時刻に移動します。'].filter(Boolean).join(' ');
 }
 function showTable(rows,group){
   const labels=['対象',group?'人数':'検出数','平均','中央値','標準偏差','分散','変動係数'];

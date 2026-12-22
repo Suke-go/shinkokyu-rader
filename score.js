@@ -1,5 +1,5 @@
 import {Player} from './sound.js';
-import {parse,playTrace,plot,clock,lower} from './recording.js?v=3';
+import {parse,playTrace,plot,clock,lower} from './recording.js?v=5';
 import {stats,periods,within,describe} from './stats.js';
 const $=s=>document.querySelector(s);
 const svg=(parent,kind,attrs,txt='')=>{
@@ -310,6 +310,7 @@ function tick(){
   frame=requestAnimationFrame(tick);
 }
 function startAt(t){
+  port?.postMessage({type:'monitor'});
   cancelAnimationFrame(frame);
   if(view==='mean')player.start(current(),mode,t);
   else playTrace(player,record,mode,t>=end-.001?start:t,end,view==='story'?1:Number($('#speed').value));
@@ -374,7 +375,8 @@ for(const b of document.querySelectorAll('#views button'))b.onclick=()=>{
 
 // The linked tab receives a selected anonymous recording, never the password or key.
 let timeline,child,port,lastSent=0,revision=0;
-const inspector=new URL('./analysis.html',location.href);
+let replayPromise;
+const inspector=new URL('./analysis.html?v=5',location.href);
 function closeAnalysis(){
   port?.postMessage({type:'lock'});
   port?.close();port=null;
@@ -394,6 +396,7 @@ window.addEventListener('message',e=>{
   const channel=new MessageChannel();
   port=channel.port1;
   port.onmessage=async({data})=>{
+    if(data.type==='takeover'){if(player.src)pause();return}
     if(data.type!=='seek'||data.version!==revision||!Number.isFinite(data.at))return;
     const at=data.at;
     if(view==='mean'||(view==='story'&&(at<start||at>=end))){
@@ -430,11 +433,13 @@ async function syncAnalysis(){
   try{
     if(!record&&!group&&!cache.has(index))cache.set(index,unlock('track-'+number(index)+'.bin'));
     const wave=group?null:record||(await cache.get(index)).task;
+    const replay=!group&&kind==='task'?(await (replayPromise??=unlock('replay.bin')))[index-1]:null;
     if(version!==revision||!port)return;
-    port.postMessage({type:'view',version,group,kind,averages,index:group?0:index,
+    port.postMessage({type:'view',version,context:sequence,replay,mode,group,kind,averages,index:group?0:index,
       a,b,at:view==='mean'?0:now(),entry:group?null:entry,wave,marks,
       title:view==='story'?guide.findings[chapter].name:'',profiles:timeline.profiles,lag:timeline.lag});
   }catch{
+    replayPromise=null;
     cache.delete(index);
     $('#linkError').textContent='解析タブに記録を送れませんでした。もう一度お試しください。';
   }

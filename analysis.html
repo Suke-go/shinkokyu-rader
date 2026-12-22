@@ -9,12 +9,12 @@
 <title>ひと呼吸 ｜ 呼吸と打鍵の解析</title>
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="analysis.css">
-<script type="module" src="analysis.js"></script>
+<link rel="stylesheet" href="analysis.css?v=5">
+<script type="module" src="analysis.js?v=5"></script>
 </head>
 <body>
 <header><div class="brand"><img src="mark.svg" alt="" width="42" height="32">Shinkokyu</div><button id="return">聴く画面へ ↗</button></header>
-<section id="waiting"><p>「ひと呼吸」でパスワードを入力し、「解析を別タブで開く」を選んでください。</p><a href="./">ひと呼吸を開く</a></section>
+<section id="waiting"><p>「ひと呼吸」でパスワードを入力し、「解析と打鍵の再生を別タブで開く」を選んでください。</p><a href="./">ひと呼吸を開く</a></section>
 <main hidden>
 <p id="origin"></p>
 <h1 id="heading"></h1>
@@ -28,9 +28,23 @@
 </div>
 <canvas id="overviewPlot" aria-label="全記録の中の表示位置。押して移動"></canvas>
 <input id="time" type="range" min="0" step=".025" aria-label="解析区間の中心">
+<div class="toolbar" id="transport">
+<button id="listen">▶ 再生</button>
+<button id="rewind" aria-label="表示区間の最初から再生">↺ 区間の頭から</button>
+<select id="rate" aria-label="再生速度"><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option></select>
+<select id="voice" aria-label="呼吸の音"><option value="attack">Attack · 山と谷</option><option value="flow">Flow · 胸の動き</option></select>
+<label>呼吸音<input id="breathGain" type="range" value="55" aria-label="呼吸の音量"></label>
+<label id="tapLabel">打鍵音<input id="tapGain" type="range" value="60" aria-label="打鍵の音量"></label>
+</div>
+<div id="typing">
+<div id="copy"><span id="confirmed"></span><span id="pending"></span><span id="caret"></span></div>
+<span id="activity"></span>
+</div>
+<p id="audioError" role="alert"></p>
 <svg id="detail" role="img" aria-label="胸の動き、一息ごとの秒数、打鍵の密度と変換の時刻"></svg>
 <div class="toolbar"><p id="readoutText"></p><button id="send">聴く画面でこの位置を開く ↗</button></div>
 <p id="legend"></p>
+<p id="typingNote">打鍵音はキーを押した時刻に鳴らす合成音です。確定した文字は課題文と一致した部分だけを表示し、変換中の文字は下線付きの点、照合できない文字は点で示します。</p>
 </div>
 <svg id="distribution" hidden role="img" aria-label="21人の一人ごとの平均呼吸周期"></svg>
 <h2 id="statsHeading"></h2>

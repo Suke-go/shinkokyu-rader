@@ -49,8 +49,21 @@ function chime(ctx,hz){
   }
   return buf;
 }
+// A short dry tap. Only time is encoded, never key identity.
+function tap(ctx){
+  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.046),ctx.sampleRate);
+  const samples=buffer.getChannelData(0);
+  let seed=17;
+  for(let i=0;i<samples.length;i++){
+    const t=i/ctx.sampleRate,w=2*Math.PI*t;
+    seed=seed*16807%2147483647;
+    samples[i]=(1-Math.exp(-7500*t))*(.42*(2*seed/2147483647-1)*Math.exp(-340*t)
+      +(.35*Math.sin(w*931)+.2*Math.sin(w*1883))*Math.exp(-145*t));
+  }
+  return buffer;
+}
 // Schedule against the audio clock, independent of drawing and browser timers.
-export function playTrace(player,r,mode,start,end,speed){
+export function playTrace(player,r,mode,start,end,speed,keys,keyLevel=0){
   player.stop();
   const ctx=player.ctx,gate=ctx.createGain(),gain=ctx.createGain();
   gate.connect(gain).connect(ctx.destination);
@@ -73,6 +86,18 @@ export function playTrace(player,r,mode,start,end,speed){
       nodes.push([src,(r.t[j]-start)/speed]);
     }
   }
+  const taps=keys?ctx.createGain():null;
+  if(taps){
+    taps.gain.value=keyLevel;
+    taps.connect(ctx.destination);
+    player.tap??=tap(ctx);
+    for(let j=lower(keys,start*1000-1e-6);j<keys.length&&keys[j]<end*1000-1e-6;j++){
+      const node=ctx.createBufferSource();
+      node.buffer=player.tap;
+      node.connect(taps);
+      nodes.push([node,(keys[j]/1000-start)/speed]);
+    }
+  }
   const origin=ctx.currentTime+.04;
   gain.gain.value=player.level;
   gate.gain.setValueCurveAtTime(amp,origin,duration);
@@ -84,7 +109,11 @@ export function playTrace(player,r,mode,start,end,speed){
   player.gain=gain;
   player.src={
     get elapsed(){return Math.min(end,start+Math.max(0,ctx.currentTime-origin)*speed)},
-    stop(when){tone?.stop(when);for(const [node] of nodes)node.stop(when)}
+    keyVolume(level){taps?.gain.setTargetAtTime(level,ctx.currentTime,.012)},
+    stop(when){
+      taps?.gain.setTargetAtTime(0,ctx.currentTime,.006);
+      tone?.stop(when);for(const [node] of nodes)node.stop(when)
+    }
   };
 }
 export const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(v=>String(v).padStart(2,'0')).join(':');

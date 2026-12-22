@@ -21,6 +21,20 @@ canvas,#detail{cursor:crosshair}
 #overviewPlot{height:40px}
 input[type=range]{display:block;width:100%;height:20px}
 #detail{height:clamp(255px,35vh,410px);overflow:visible}
+#transport{margin:12px 0 4px;gap:0 clamp(12px,2.2vw,36px)}
+#transport label{display:flex;gap:10px;align-items:center}
+#transport input{width:86px;height:34px}
+#transport select,#rewind{font-size:13px;color:var(--dim);padding:0}
+#listen{color:var(--blue);font-size:16px;min-width:7em;justify-content:flex-start}
+#typing{display:flex;align-items:center;gap:18px;height:64px}
+#copy{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font:clamp(19px,2vw,26px)/1.6 var(--serif);letter-spacing:.07em}
+#copy>*{flex:none}
+#copy{justify-content:flex-end}
+#pending{color:var(--blue);text-decoration:underline;text-underline-offset:5px}
+#caret{width:2px;height:1.2em;margin:0 .3em;background:var(--blue);opacity:.4}
+#caret.hit{opacity:1;box-shadow:0 0 0 1px var(--blue)}
+#activity{width:10em;color:var(--blue);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#typingNote,#audioError{font-size:13px;color:var(--dim)}
 #detail text,#distribution text{fill:var(--dim);font-size:12px;letter-spacing:0}
 #detail .tag,#distribution .tag{fill:var(--blue)}
 #detail text.ime{font-size:8px}
@@ -35,6 +49,15 @@ summary{margin-top:18px;color:var(--blue);font-size:14px}
 #groupPlot{height:245px}
 #groupText{color:var(--ink)}
 @media(max-width:760px){
+ #transport{gap:0 10px}
+ #transport #voice{width:100%;max-width:138px}
+ #transport label{gap:5px}
+ #transport input{width:70px}
+ #transport select,#rewind{font-size:12px}
+ #listen{font-size:14px}
+ #typing{height:54px;gap:7px}
+ #activity{width:8.4em;font-size:11px}
+ #typingNote{font-size:12px}
  main{margin-top:10px}
  header{height:65px}
  #summary{font-size:14px}
@@ -47,4 +70,12 @@ summary{margin-top:18px;color:var(--blue);font-size:14px}
  #follow,#send{margin-left:0}
  input[type=range]{height:32px}
  #readoutText{width:100%;padding-top:8px}
+}
+@media(max-width:490px){
+ #transport{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 4px}
+ #transport input{width:clamp(32px,12vw,58px)}
+ #transport select,#transport label{font-size:11px}
+ #transport #voice{max-width:106px}
+ #transport #rate{justify-self:end}
+ #typing{height:50px}
 }
