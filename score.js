@@ -376,7 +376,7 @@ for(const b of document.querySelectorAll('#views button'))b.onclick=()=>{
 // The linked tab receives a selected anonymous recording, never the password or key.
 let timeline,child,port,lastSent=0,revision=0;
 let replayPromise;
-const inspector=new URL('./analysis.html?v=6',location.href);
+const inspector=new URL('./analysis.html?v=6.1',location.href);
 function closeAnalysis(){
   port?.postMessage({type:'lock'});
   port?.close();port=null;

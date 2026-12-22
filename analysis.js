@@ -103,6 +103,7 @@ function jump(t,center=true){
 window.addEventListener('pagehide',stop);
 function reset(){
   stop();
+  data=null;shown=null;documentText='';
   port?.close();
   document.body.replaceChildren();
   location.replace('./analysis.html?locked#locked');
@@ -324,7 +325,8 @@ function groupMeans(){
   text(svg,x(s.mean),23,'平均 '+fmt(s.mean)+' 秒','tag');
 }
 window.addEventListener('resize',()=>{
-  if(!data||wide===innerWidth+'x'+innerHeight)return;
+  if(!data||!document.body.clientWidth||wide===innerWidth+'x'+innerHeight)return;
+  if(!data.group&&trace.clientWidth<=50)return;
   wide=innerWidth+'x'+innerHeight;
   if(data.group)groupMeans();else draw();
 });
