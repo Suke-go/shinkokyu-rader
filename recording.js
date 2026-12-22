@@ -95,11 +95,11 @@ function add(host,kind,attrs,text=''){
   host.append(element);
   return element;
 }
-export function plot(host,r,start,end,bins,marks,seek){
+export function plot(host,r,start,end,bins,marks,seek,pairedScale=0){
   const {t,x,flags}=r,w=host.clientWidth,h=host.clientHeight;
   const from=lower(t,start),to=lower(t,end),compact=w<540;
   const left=compact?32:45,right=w-18,bottom=h-(bins?64:30),top=34,mid=(top+bottom)/2;
-  let peak=.5;
+  let peak=Math.max(.5,pairedScale);
   for(let j=from;j<to;j++)if(!(flags[j]&2))peak=Math.max(peak,Math.abs(x[j]));
   peak=Math.ceil(peak*2)/2;
   const X=s=>left+(right-left)*(s-start)/(end-start),Y=v=>mid-(bottom-top)*.5*v/peak;
@@ -134,14 +134,11 @@ export function plot(host,r,start,end,bins,marks,seek){
     }
     add(host,'path',{d:path,stroke:'#65798f','stroke-width':Math.max(1,Math.min(3,.11*(right-left)/(end-start)))});
   }
-  let last=-100;
   for(const [time,name] of marks){
     if(time<start||time>end)continue;
     const xx=X(time);
     line(xx,23,xx,h-26,'#9fa9b3').setAttribute('stroke-dasharray','3 4');
-    if(name==='削除' && xx-last<30)continue;
-    label(xx,16,name,name==='確定'||name==='停止'?'end':name==='削除'?'middle':'start','tag');
-    last=xx;
+    label(xx,16,name,name==='確定'||name==='停止'?'end':marks.length===1?'middle':'start','tag');
   }
   const cursor=line(left,top-7,left,h-26,'#234e9b');
   const dot=add(host,'circle',{r:4.8,fill:'#234e9b',stroke:'#f8f8f5','stroke-width':1.4});

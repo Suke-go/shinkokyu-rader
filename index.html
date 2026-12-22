@@ -8,8 +8,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>ひと呼吸 — Shinkokyu</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
-<script src="score.js?v=2" type="module"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script src="score.js?v=3" type="module"></script>
 </head>
 <body>
 <header>
@@ -35,18 +35,29 @@
 <div id="timer" hidden><strong id="clock">00:00</strong><span id="total"></span></div>
 </div>
 <div id="views" role="group" aria-label="表示する記録">
-<button data-view="story" aria-pressed="true">5つの場面</button>
+<button data-view="story" aria-pressed="true">7つの場面</button>
 <button data-view="task" aria-pressed="false">タイピング中</button>
 <button data-view="rest" aria-pressed="false">安静時</button>
 <button data-view="mean" aria-pressed="false">平均</button>
 </div>
 <section id="story">
-<details id="overview"><summary>全体のまとめ　打鍵の速さと、入力を区切るタイミング</summary>
+<details id="overview"><summary>全体のまとめ</summary>
 </details>
 <div id="chapters" role="group" aria-label="場面"></div>
-<h2 id="finding"></h2>
-<p id="result"></p>
-<details id="method"><summary>比較の方法と限界</summary><p></p></details>
+<div id="storyNav"><button id="previousChapter" aria-label="前の場面">←</button><select aria-label="場面を選ぶ" id="pickChapter"></select><button id="nextChapter" aria-label="次の場面">→</button></div>
+<h2 id="finding" aria-live="polite"></h2>
+<div class="reading">
+<div><h3>入力</h3><p id="typingResult"></p></div>
+<div><h3>呼吸</h3><p id="breathingResult"></p></div>
+</div>
+<details id="method"><summary>計算方法と読み方</summary>
+<div class="reading">
+<div><h3>入力の計算</h3><p id="typingMethod"></p><p class="formula" id="inputFormula"></p></div>
+<div><h3>呼吸の計算</h3><p id="breathMethod"></p><p class="formula" id="breathFormula"></p></div>
+</div>
+<p id="notes"></p>
+<p id="uncertainty"></p>
+</details>
 <div class="pair"><div><button id="first"></button><button id="second"></button></div><button id="example">別の例へ →</button></div>
 <div id="context"><p id="sample"></p><button id="expand">前後を聴く ↗</button></div>
 </section>
@@ -91,7 +102,7 @@
 <h2 id="title">線と音の読み方</h2>
 <h3>入力の区切りと呼吸</h3>
 <p>キーストローク研究の階層的な処理モデルを参考に、個々のキーを操作する時間と、複数の打鍵を続けて次の入力へ移る時機を分けて調べました。</p>
-<p>「5つの場面」の文章は集団の探索的な分析結果です。波形は個別の比較例で、逆の傾向になる場合もあります。下の縦線は0.2秒ごとの打鍵数で、長いほど多く、文字そのものは含みません。分析用の周期と音のための山・谷は検出方法が異なります。</p>
+<p>「7つの場面」の文章は集団の探索的な分析結果です。波形は個別の比較例で、逆の傾向になる場合もあります。下の縦線は0.2秒ごとの打鍵数で、長いほど多く、文字そのものは含みません。分析用の周期と音のための山・谷は検出方法が異なります。</p>
 <p>参考にした研究　<a href="https://pubmed.ncbi.nlm.nih.gov/20919783/" target="_blank" rel="noreferrer">打鍵の階層的制御</a> ／ <a href="https://www.nature.com/articles/s41467-019-13967-9" target="_blank" rel="noreferrer">呼吸と自発的な運動開始</a></p>
 <h3>タイピング中の平均の一呼吸</h3>
 <p>日本語を転記する20分間の記録から、安静時の比較にも使えた21人を抽出しました。横軸は秒、縦軸は胸の相対的な動きです。薄い線は各人の平均。濃い線は選択中の一周期で、実際の長さで繰り返します。</p>

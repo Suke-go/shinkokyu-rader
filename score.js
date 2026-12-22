@@ -1,5 +1,5 @@
 import {Player} from './sound.js';
-import {parse,playTrace,plot,clock} from './recording.js';
+import {parse,playTrace,plot,clock,lower} from './recording.js?v=3';
 const $=s=>document.querySelector(s);
 const svg=(parent,kind,attrs,txt='')=>{
   const node=document.createElementNS('http://www.w3.org/2000/svg',kind);
@@ -20,7 +20,7 @@ const player=new Player();
 let cryptoKey,guide;
 const encoder=new TextEncoder();
 async function unlock(name) {
-  const file=await fetch('./'+name,{cache:'no-store'});
+  const file=await fetch('./'+name+(name==='guide.bin'?'?v=3':''),{cache:'no-store'});
   if(!file.ok)throw Error('missing record');
   const bytes=await file.arrayBuffer();
   const aes=await crypto.subtle.deriveKey({
@@ -139,16 +139,17 @@ volume.oninput();
 const trace=$('#trace'),slider=$('#seek'),play=$('#play');
 const cache=new Map(),number=i=>String(i).padStart(2,'0');
 let view='story',chapter=0,example=0,side=0,index=1,record,start=0,end=0,marks=[],sequence=0;
-let cursor,winStart=0,winEnd=0,meanIndex=0;
+let cursor,winStart=0,winEnd=0,meanIndex=0,pairedScale=0;
 const now=()=>!player.src?offset:view==='mean'?player.position:player.src.elapsed;
 function initialize(){
   for(const text of guide.overview){
     const p=document.createElement('p');p.textContent=text;$('#overview').append(p);
   }
-  guide.findings.forEach(([name],i)=>{
+  guide.findings.forEach(({name},i)=>{
     const b=document.createElement('button');
-    b.textContent=number(i+1)+'　'+name;
-    b.onclick=()=>{chapter=i;example=side=0;refresh()};
+    b.textContent=number(i+1)+'  '+name;
+    $('#pickChapter').add(new Option(b.textContent,String(i)));
+    b.onclick=()=>showChapter(i);
     $('#chapters').append(b);
   });
   new ResizeObserver(()=>{
@@ -157,18 +158,48 @@ function initialize(){
   }).observe($('figure'));
   refresh();
 }
+function showChapter(i){
+  chapter=(i+guide.findings.length)%guide.findings.length;
+  example=side=0;
+  $('#method').open=false;
+  $('#overview').open=false;
+  refresh();
+}
+$('#pickChapter').onchange=e=>showChapter(+e.target.value);
+$('#previousChapter').onclick=()=>showChapter(chapter-1);
+$('#nextChapter').onclick=()=>showChapter(chapter+1);
 function story(){
-  const [title,claim,result,first,second,method]=guide.findings[chapter];
+  const {claim,input,breath,first,second,typingMethod,breathMethod,notes,seconds}=guide.findings[chapter];
   const pairs=guide.pairs[chapter],clip=pairs[example][side];
+  $('#pickChapter').value=chapter;
   $('#finding').textContent=claim;
-  $('#result').textContent=result;
-  $('#method p').textContent=method;
+  $('#typingResult').textContent=input;
+  $('#breathingResult').textContent=breath;
+  $('#typingMethod').textContent=typingMethod;
+  $('#breathMethod').textContent=breathMethod;
+  $('#notes').textContent=notes;
+  const duty='連続入力割合 ＝ 0.5秒以内の打鍵間隔の合計 ÷ 観察時間 × 100';
+  const formulas=[
+    [duty,'呼吸数（回／分） ＝ 60 ÷ 一周期の秒数の中央値'],
+    ['打鍵間隔 ＝ 次のキーを押した時刻 − 今のキーを押した時刻','区間の代表値 ＝ 30秒の中で完結した呼吸周期の中央値'],
+    ['休止回数 ＝ 2秒以上の打鍵間隔の数','変動係数（%） ＝ 周期の標準偏差 ÷ 平均周期 × 100'],
+    [duty,'大きな呼吸の割合 ＝ 振幅が本人の中央値の2倍以上の周期数 ÷ 全周期数 × 100'],
+    ['待ち時間 ＝ 次の英字の打鍵時刻 − 確定キーの打鍵時刻','位相による差 ＝ 吸気中の中断確率 − 呼気中の中断確率（調整後）'],
+    ['前後変化 ＝ 再開後の連続入力割合 − 停止前の連続入力割合','呼気中の再開割合 ＝ 呼気中の再開数 ÷ 位相を判定できた再開数 × 100'],
+    [duty,'周期の変化 ＝ 再開後3呼吸の中央値 − 停止前3呼吸の中央値']
+  ];
+  $('#inputFormula').textContent=formulas[chapter][0];
+  $('#breathFormula').textContent=formulas[chapter][1];
+  $('#uncertainty').textContent=(chapter===4?
+    '確定操作を単位に分析し、95%区間は同じ人と同じ原文位置に観測が集中する影響を考慮しました。':
+    '人ごとに集計し、各人を等しく重み付けしました。95%区間は参加者を復元抽出して2万回再計算した範囲の中央95%です。')+
+    ' 探索的な分析であり、個別の実測例では全体と逆の傾向も見られます。';
   [...$('#chapters').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===chapter)));
   $('#first').textContent=first;$('#second').textContent=second;
   $('#first').setAttribute('aria-pressed',String(!side));
   $('#second').setAttribute('aria-pressed',String(!!side));
   $('#sample').textContent='比較例 '+(example+1)+' / '+pairs.length+'　 No. '+number(clip[0])+'　 '+clip[2];
-  index=clip[0];start=clip[1];end=start+(chapter===3?10:30);marks=clip[3];
+  index=clip[0];start=clip[1];end=start+seconds;marks=clip[3];
 }
 function options(){
   person.replaceChildren();
@@ -209,6 +240,17 @@ async function refresh(at=0){
     const pair=await cache.get(index);
     if(token!==sequence)return;
     record=view==='rest'?pair.rest:pair.task;
+    pairedScale=0;
+    if(scene){
+      // The same person's two plots share the same vertical scale.
+      for(const [personId,begin] of guide.pairs[chapter][example]){
+        if(personId!==index)continue;
+        const last=lower(record.t,begin+guide.findings[chapter].seconds);
+        for(let j=lower(record.t,begin);j<last;j++){
+          if(!(record.flags[j]&2))pairedScale=Math.max(pairedScale,Math.abs(record.x[j]));
+        }
+      }
+    }
     if(!scene)end=record.duration;
     $('#warning').hidden=index<=21;
     $('#total').textContent='/ '+clock(end);
@@ -232,7 +274,7 @@ function paint(t,force=false){
     winStart=start+Math.floor(Math.max(0,Math.min(end-.001,t)-start)/span)*span;
     winStart=Math.max(start,Math.min(winStart,end-span));
     winEnd=Math.min(end,winStart+span);
-    cursor=plot(trace,record,winStart,winEnd,view==='rest'?null:guide.counts[index-1],marks,seek);
+    cursor=plot(trace,record,winStart,winEnd,view==='rest'?null:guide.counts[index-1],marks,seek,pairedScale);
   }
   cursor(t);
   slider.value=t;

@@ -63,24 +63,62 @@ figure{margin-top:2vh}
 #warning{font-size:12px;margin-bottom:12px}
 main[data-view=story] .intro{display:none}
 main[data-view=story]{margin-top:0}
-main[data-view=story] #views{border-bottom:1px solid var(--line)}
+main[data-view=story] #views{margin-top:0}
 main[data-view=story] figure{margin-top:0}
 main[data-view=story] #trace{height:clamp(185px,28vh,330px)}
-main[data-view=story] .player{padding-top:15px}
+main[data-view=story] .player{padding-top:8px;border:0}
 main[data-view=story] .scrub{margin:3px 0 10px}
-#overview summary{color:var(--dim);margin:12px 0 0;font-size:13px}
+#story{position:relative}
+#overview summary{color:var(--dim);margin:0;font-size:13px}
+#overview{padding-top:0}
 #overview p{max-width:62em;line-height:1.9;margin:12px 0}
 #context{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #expand{font-size:12px;color:var(--blue);white-space:nowrap;min-height:32px}
-#chapters{margin:7px 0 14px;flex-wrap:wrap;row-gap:0;color:var(--dim);font-size:13px}
+#chapters{margin:5px 0 24px;justify-content:space-between;gap:0;color:var(--dim);font-size:13px}
+#chapters button{white-space:pre}
+#storyNav{display:none}
+.reading{display:grid;grid-template-columns:1fr 1fr;gap:6%;margin-top:16px}
+.reading>div{display:grid;grid-template-columns:auto 1fr;gap:18px}
+.reading h3{font-size:13px;font-weight:500;color:var(--blue);letter-spacing:.12em;line-height:1.95;margin:0;white-space:nowrap}
+.reading p{font-size:14px;line-height:1.85;letter-spacing:.035em;text-wrap:pretty}
+#method .reading h3{line-height:1.9}
+#method .reading p{margin:0}
+#method .reading .formula{margin-top:8px;color:var(--ink);font-size:13px;letter-spacing:.02em}
+#uncertainty{font-size:12px}
+#method .reading>div{display:block}
+#method .reading{margin:10px 0}
+#method>p{margin:8px 0;line-height:1.8}
+#method[open],#overview[open]{margin-bottom:24px}
+@media(min-width:941px){
+ #overview summary{position:absolute;right:0;top:-32px}
+ #overview[open]{padding-top:8px}
+}
+@media(max-width:940px){
+ #chapters{display:none}
+ #storyNav{display:flex;align-items:center;justify-content:space-between;width:260px;margin:4px 0 15px}
+ #storyNav select{appearance:auto;color:var(--blue);padding:0 4px}
+ #storyNav button{width:36px;font-size:19px}
+ #overview{margin-top:6px}
+ #overview summary{position:absolute;right:0;top:13px}
+ #overview[open]{padding-top:40px}
+ #storyNav{max-width:60%;gap:2px}
+ .reading{display:block;margin-top:10px}
+ .reading>div{gap:12px;margin-top:7px}
+ .reading h3,.reading p{font-size:13px;line-height:1.75}
+}
+@media(max-width:460px){
+ #storyNav{width:100%;max-width:100%;margin:0 0 8px}
+ #overview summary{position:static;font-size:12px}
+ #overview[open]{padding-top:0}
+ #overview{margin-top:4px}
+ #storyNav select{font-size:14px}
+}
 @media(min-width:701px){
  body:has(main[data-view=story]) header{height:70px}
- #story #result{max-width:72em}
- #story .pair{margin:7px 0 0}
+ #story .pair{margin:12px 0 0}
 }
-#finding{font-size:clamp(23px,2.2vw,34px);letter-spacing:.06em;text-wrap:pretty}
-#result,#method p{max-width:64em;line-height:1.9;margin-top:10px}
-#method summary{font-size:12px;color:var(--dim);margin:6px 0}
+#finding{font-size:clamp(23px,2.15vw,32px);letter-spacing:.04em;text-wrap:balance}
+#method summary{font-size:12px;color:var(--dim);margin:9px 0}
 #method p{font-size:13px}
 .pair{justify-content:space-between;margin:14px 0 7px}
 #example{color:var(--dim);font-size:13px}
@@ -89,10 +127,8 @@ main[data-view=story] .scrub{margin:3px 0 10px}
  main[data-view]{margin-top:6px}
  main[data-view] figure{margin-top:8px}
  #views{font-size:12px;justify-content:space-between;gap:5px;margin-top:4px}
- #chapters{margin:8px 0 14px;gap:0 14px;font-size:12px}
- #chapters button{min-height:36px}
  #finding{font-size:21px;letter-spacing:.04em}
- #result,#method p{font-size:13px;line-height:1.75}
+ #method p{font-size:13px;line-height:1.75}
  #sample{font-size:11px;letter-spacing:0}
  #overview summary{font-size:12px}
  #overview p{font-size:13px}
