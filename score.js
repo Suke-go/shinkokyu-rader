@@ -1,4 +1,5 @@
 import {Player} from './sound.js';
+import {typing,resetTyping,stepKeys,followCaret} from './typing.js?v=7';
 import {parse,playTrace,plot,clock,lower} from './recording.js?v=5';
 import {stats,periods,within,describe} from './stats.js';
 const $=s=>document.querySelector(s);
@@ -21,7 +22,7 @@ const player=new Player();
 let cryptoKey,guide;
 const encoder=new TextEncoder();
 async function unlock(name) {
-  const file=await fetch('./'+name+(name==='guide.bin'?'?v=4':name==='replay.bin'?'?v=6':''),{cache:'no-store'});
+  const file=await fetch('./'+name+(name==='guide.bin'?'?v=4':name==='replay.bin'?'?v=7':''),{cache:'no-store'});
   if(!file.ok)throw Error('missing record');
   const bytes=await file.arrayBuffer();
   const aes=await crypto.subtle.deriveKey({
@@ -130,11 +131,21 @@ for(const id of ['attack','flow']) $('#'+id).onclick=()=>{
   if(player.src)startAt(now());
 };
 const volume=$('#volume');
+let keySound=true,inlineReplay=null;
+const tapVolume=()=>keySound?player.level:0;
+$('#hearKeys').onclick=()=>{
+  keySound=!keySound;
+  $('#hearKeys').setAttribute('aria-pressed',String(keySound));
+  $('#hearKeys').textContent=keySound?'打鍵音 オン':'打鍵音 オフ';
+  player.src?.keyVolume?.(tapVolume());
+};
+stepKeys(t=>{pause();seek(t)});
 let saved=45;
 volume.oninput=()=>{
   const v=Number(volume.value);
   if(v) saved=v;
   player.volume(v);
+  player.src?.keyVolume?.(tapVolume());
   $('#mute').setAttribute('aria-label',v?'消音':'消音解除');
   $('#mute path').setAttribute('d','M3 9h4l5-4v14l-5-4H3Z'+(v?'M16 9q3 3 0 6M19 6q6 6 0 12':'M16 10l5 5m0-5-5 5'));
 };
@@ -223,6 +234,8 @@ async function refresh(at=0){
   const token=++sequence,resume=!!player.src;
   pause();
   record=cursor=null;
+  inlineReplay=null;resetTyping();
+  $('#typing').hidden=$('#waveHead').hidden=view!=='task';
   $('#inspect').disabled=true;
   $('#overviewStats').textContent='';
   const mean=view==='mean',scene=view==='story';
@@ -248,8 +261,9 @@ async function refresh(at=0){
   $('#clock').textContent='00:00';$('#total').textContent='';
   try{
     if(!cache.has(index))cache.set(index,unlock('track-'+number(index)+'.bin'));
-    const pair=await cache.get(index);
+    const [pair,replays]=await Promise.all([cache.get(index),view==='task'?getReplays():null]);
     if(token!==sequence)return;
+    inlineReplay=replays?.[index-1]||null;
     record=view==='rest'?pair.rest:pair.task;
     pairedScale=0;
     if(scene){
@@ -289,6 +303,10 @@ function paint(t,force=false){
     syncAnalysis();
   }
   cursor(t);
+  if(inlineReplay){
+    typing(t,inlineReplay,end);
+    if(force)followCaret();
+  }
   slider.value=t;
   slider.setAttribute('aria-valuetext',clock(t));
   $('#clock').textContent=clock(t);
@@ -313,7 +331,7 @@ function startAt(t){
   port?.postMessage({type:'monitor'});
   cancelAnimationFrame(frame);
   if(view==='mean')player.start(current(),mode,t);
-  else playTrace(player,record,mode,t>=end-.001?start:t,end,view==='story'?1:Number($('#speed').value));
+  else playTrace(player,record,mode,t>=end-.001?start:t,end,view==='story'?1:Number($('#speed').value),inlineReplay?.keys,tapVolume());
   tick();icon();
 }
 play.onclick=async()=>{
@@ -376,7 +394,10 @@ for(const b of document.querySelectorAll('#views button'))b.onclick=()=>{
 // The linked tab receives a selected anonymous recording, never the password or key.
 let timeline,child,port,lastSent=0,revision=0;
 let replayPromise;
-const inspector=new URL('./analysis.html?v=6.1',location.href);
+function getReplays(){
+  return replayPromise??=unlock('replay.bin').catch(e=>{replayPromise=null;throw e});
+}
+const inspector=new URL('./analysis.html?v=7',location.href);
 function closeAnalysis(){
   port?.postMessage({type:'lock'});
   port?.close();port=null;
@@ -433,7 +454,7 @@ async function syncAnalysis(){
   try{
     if(!record&&!group&&!cache.has(index))cache.set(index,unlock('track-'+number(index)+'.bin'));
     const wave=group?null:record||(await cache.get(index)).task;
-    const replay=!group&&kind==='task'?(await (replayPromise??=unlock('replay.bin')))[index-1]:null;
+    const replay=!group&&kind==='task'?(await getReplays())[index-1]:null;
     if(version!==revision||!port)return;
     port.postMessage({type:'view',version,context:sequence,replay,mode,group,kind,averages,index:group?0:index,
       a,b,at:view==='mean'?0:now(),entry:group?null:entry,wave,marks,

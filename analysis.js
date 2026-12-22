@@ -9,50 +9,11 @@ let port,data,begin,end,at,cursor,events,selected=-1,sync=true,wide=0;
 const source=window.opener;
 const player=new Player(),listen=$('#listen'),voice=$('#voice'),rate=$('#rate');
 const keyLevel=()=>(+$('#tapGain').value/100)**1.6;
-let frame,request=0,shown,editIndex=0,documentText='';
-const copy=$('#copy'),caret=$('#caret');
-function followCaret(){
-  const y=caret.offsetTop;
-  if(y<copy.scrollTop+2||y+caret.offsetHeight+12>copy.scrollTop+copy.clientHeight){
-    copy.scrollTop=y-copy.clientHeight*.65;
-  }
-}
-function renderDocument(replay,ms){
-  const {edits,source}=replay;
-  // Backward seeks rebuild from anonymized edits. Forward playback applies only new edits.
-  if(editIndex&&edits[editIndex-1][0]>ms){editIndex=0;documentText=''}
-  while(editIndex<edits.length&&edits[editIndex][0]<=ms){
-    const edit=edits[editIndex++];
-    if(edit.length===3)continue;
-    const [, , ,from,removed]=edit;
-    const insert=edit.slice(5).map(i=>i===-1?'\n':i===-2?'·':source[i]).join('');
-    documentText=documentText.slice(0,from)+insert+documentText.slice(from+removed);
-  }
-  const state=edits[editIndex-1];
-  if(shown!==state){
-    shown=state;
-    const [,pos,pending]=state||[0,0,0];
-    $('#confirmed').textContent=documentText.slice(0,pos);
-    $('#pending').textContent='·'.repeat(pending);
-    $('#after').textContent=documentText.slice(pos);
-    followCaret();
-  }
-  return state?.[2];
-}
+import {typing,resetTyping,stepKeys,followCaret} from './typing.js?v=7';
+let frame,request=0;
 $('#breathGain').oninput=()=>player.volume(+$('#breathGain').value);
 $('#tapGain').oninput=()=>player.src?.keyVolume(keyLevel());
-function typing(t){
-  if(!data.replay)return;
-  const {keys}=data.replay,ms=Math.floor(t*1000+.0001);
-  const j=lower(keys,ms+1)-1,age=ms-keys[j];
-  const pending=renderDocument(data.replay,ms);
-  caret.classList.toggle('hit',age<80);
-  const restart=j>0&&keys[j]-keys[j-1]>=2000;
-  const gap=(keys[j+1]??data.wave.duration*1000)-keys[j];
-  const activity=j<0?'入力前':gap>=2000&&age>=100?'休止 '+(age/1000).toFixed(1)+' 秒':
-    restart&&age<600?'入力を再開':pending?'変換中':age<500?'打鍵中':'打鍵の合間';
-  if($('#activity').textContent!==activity)$('#activity').textContent=activity;
-}
+stepKeys(t=>{stop();mode(false);if(t<begin||t>=end)move(t);else focusTime(t)});
 function stop(){
   request++;
   cancelAnimationFrame(frame);
@@ -103,7 +64,7 @@ function jump(t,center=true){
 window.addEventListener('pagehide',stop);
 function reset(){
   stop();
-  data=null;shown=null;documentText='';
+  data=null;resetTyping();
   port?.close();
   document.body.replaceChildren();
   location.replace('./analysis.html?locked#locked');
@@ -154,12 +115,12 @@ function receive(changed){
   $('#distribution').toggleAttribute('hidden',!data.group);
   mode(true);
   if(changed)groupView(data);
+  resetTyping();
   if(data.group){groupMeans();return}
   const rest=data.kind==='rest';
   $('#typing').hidden=$('#tapLabel').hidden=$('#typingNote').hidden=rest;
   if(changed)voice.value=data.mode;
   $('#waveTitle').textContent=rest?'呼吸':'呼吸と打鍵';
-  shown=null;editIndex=0;documentText='';
   $('#origin').textContent='記録 '+String(data.index).padStart(2,'0')+'　'+(rest?'安静時':'タイピング中')+(data.title?'　／　'+data.title:'');
   time.max=data.wave.duration;
   $('#kind').closest('label').hidden=rest;
@@ -237,7 +198,7 @@ function drawOverview(){
 function focusTime(t){
   at=clamp(t,begin,end);
   cursor(at);
-  typing(at);
+  typing(at,data.replay,data.wave.duration);
   const cycle=data.entry[data.kind].find(([a,b])=>a<=at&&at<b);
   const pos=clock(at)+'　'+(cycle?'この一息は '+fmt(cycle[1]-cycle[0])+' 秒':'周期を判定できない位置');
   $('#readoutText').textContent=pos;

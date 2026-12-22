@@ -9,7 +9,8 @@
 <title>ひと呼吸 — Shinkokyu</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=4">
-<script src="score.js?v=6.1" type="module"></script>
+<link rel="stylesheet" href="typing.css?v=7">
+<script src="score.js?v=7" type="module"></script>
 </head>
 <body>
 <header>
@@ -68,7 +69,20 @@
 <svg id="chart" role="img" aria-label="21人の平均呼吸波形を時間軸上で比較"></svg>
 <div id="record" hidden>
 <p id="loading" role="status"></p>
+<div id="taskSplit">
+<section id="typing" hidden aria-labelledby="sheetTitle">
+<div class="paneHead"><h2 id="sheetTitle">入力の再生</h2><span id="activity"></span></div>
+<div id="copy" tabindex="0" aria-label="課題文と照合した入力原稿" aria-live="off"><span id="confirmed"></span><span id="pending"></span><span id="caret"></span><span id="after"></span></div>
+<div class="strokeBar" aria-label="直近の打鍵">
+<div id="strokes" aria-live="off"></div>
+<button id="priorKey" aria-label="一打戻る" title="一打戻る">‹</button><span id="strikeCount"></span><button id="laterKey" aria-label="一打進む" title="一打進む">›</button>
+</div>
+</section>
+<div id="taskWave">
+<div class="paneHead" id="waveHead" hidden><h2>呼吸と打鍵</h2><button id="hearKeys" aria-pressed="true">打鍵音 オン</button></div>
 <svg id="trace" role="img" aria-label="胸の相対変位の時系列。クリックで再生位置を移動"></svg>
+</div>
+</div>
 <div class="scrub"><button id="back" aria-label="10秒戻る">−10s</button>
 <input type="range" id="seek" aria-label="記録全体の再生位置" min="0" max="1200" step="0.025" value="0">
 <button id="ahead" aria-label="10秒進む">+10s</button></div>
@@ -82,7 +96,7 @@
 <div class="phases"><span>吸う <b id="tin"></b></span><span>吐く <b id="tout"></b></span></div>
 <div id="tools" hidden>
 <label>表示幅<select id="span" aria-label="表示幅"><option value="10">10秒</option><option value="30" selected>30秒</option><option value="60">1分</option><option value="0">全体</option></select></label>
-<label>再生速度<select id="speed" aria-label="再生速度"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+<label>再生速度<select id="speed" aria-label="再生速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
 </div>
 </figcaption>
 <p id="warning" hidden>安静時の一部にフレームの欠落があります。平均の集計対象外です。</p>
@@ -115,6 +129,7 @@
 <p>作業前の安静記録は時刻から仮対応させました。No. 01〜21 は平均と共通の番号です。No. 22・23 は安静時にフレームの欠落があり、平均から外した記録です。</p>
 <p>波形を押すとその位置に移動します。下のバーは比較例では抜粋区間、通し再生では記録全体を示します。濃い点は推定吸気末、白い点は推定呼気末です。灰色は体動の可能性がある区間、空白は未計測・欠測で、いずれも音を休みます。無音が息止めを意味するとは限りません。</p>
 <h3>音を聴き分ける</h3>
+<p>「タイピング中」の原稿の下には直近の打鍵が左から順に並び、右端が最新の一打です。‹ › で一打ずつ移動できます。英字は課題文と照合できた変換区間の一部に限って表示し、キー名を伏せた一打は「•」で示します。打鍵音は「打鍵音 オン」で切り替えられます。</p>
 <p>解析タブで「再生」を押すと、呼吸に重ねて打鍵のリズムを聴けます。打鍵音は長押しの自動反復を除き、記録した一打ごとに合成しています。胸の動きが欠測している間も打鍵音は鳴ります。入力の前後を聴き比べるには、移動先で「停止」か「再開」を選び、矢印で場面を探して「区間の頭から」を押してください。</p>
 <p>Attack は山と谷で短い音を鳴らします。Flow は線の傾きを音の高さに変えます。上りが急なほど高く、下りが急なほど低く、山と谷では同じ基準音に戻ります。</p>
 <p>速度と音高の対応は <a href="https://pubmed.ncbi.nlm.nih.gov/12570096/" target="_blank" rel="noopener noreferrer">Bruce N. Walker（2002）</a> を参考にしています。呼吸への応用と音域は本作で設計しました。</p>

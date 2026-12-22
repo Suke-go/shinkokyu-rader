@@ -9,8 +9,9 @@
 <title>ひと呼吸 ｜ 呼吸と打鍵の解析</title>
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="analysis.css?v=6">
-<script type="module" src="analysis.js?v=6.1"></script>
+<link rel="stylesheet" href="analysis.css?v=7">
+<link rel="stylesheet" href="typing.css?v=7">
+<script type="module" src="analysis.js?v=7"></script>
 </head>
 <body>
 <header><div class="brand"><img src="mark.svg" alt="" width="42" height="32">Shinkokyu</div><button id="return">聴く画面へ ↗</button></header>
@@ -22,7 +23,7 @@
 <div class="toolbar" id="transport">
 <button id="listen">▶ 再生</button>
 <button id="rewind" aria-label="表示区間の最初から再生">↺ 区間の頭から</button>
-<select id="rate" aria-label="再生速度"><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option></select>
+<select id="rate" aria-label="再生速度"><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="4">4 倍</option><option value="8">8 倍</option></select>
 <select id="voice" aria-label="呼吸の音"><option value="attack">Attack · 山と谷</option><option value="flow">Flow · 胸の動き</option></select>
 <label>呼吸音<input id="breathGain" type="range" value="55" aria-label="呼吸の音量"></label>
 <label id="tapLabel">打鍵音<input id="tapGain" type="range" value="60" aria-label="打鍵の音量"></label>
@@ -32,6 +33,10 @@
 <section id="typing" aria-labelledby="sheetTitle">
 <div class="paneHead"><h2 id="sheetTitle">入力の再生</h2><span id="activity"></span></div>
 <div id="copy" tabindex="0" aria-label="課題文と照合した入力原稿" aria-live="off"><span id="confirmed"></span><span id="pending"></span><span id="caret"></span><span id="after"></span></div>
+<div class="strokeBar" aria-label="直近の打鍵">
+<div id="strokes" aria-live="off"></div>
+<button id="priorKey" aria-label="一打戻る" title="一打戻る">‹</button><span id="strikeCount"></span><button id="laterKey" aria-label="一打進む" title="一打進む">›</button>
+</div>
 </section>
 <section id="signals" aria-labelledby="waveTitle">
 <div class="paneHead"><h2 id="waveTitle">呼吸と打鍵</h2><span id="readoutText"></span></div>
@@ -48,7 +53,7 @@
 <canvas id="overviewPlot" aria-label="全記録の中の表示位置。押して移動"></canvas>
 <input id="time" type="range" min="0" step=".025" aria-label="解析区間の中心">
 <p id="legend"></p>
-<p id="typingNote">打鍵音はキーを押した時刻に鳴らす合成音です。確定した文字は課題文と一致した部分だけを表示し、変換中の文字は下線付きの点、照合できない文字は点で示します。</p>
+<p id="typingNote">右端が最新の一打です。‹ › で一打ずつ確認できます。キー名を伏せた打鍵は「•」、変換中の文字は下線付きの点で示します。原稿には課題文と一致した文字だけを表示し、打鍵音は記録時刻に合わせて合成しています。</p>
 </div>
 <svg id="distribution" hidden role="img" aria-label="21人の一人ごとの平均呼吸周期"></svg>
 <h2 id="statsHeading"></h2>
