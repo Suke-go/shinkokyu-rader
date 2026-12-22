@@ -55,7 +55,7 @@ form.onsubmit=async e=>{
   $('#gate').hidden=true;
   $('main').hidden=$('nav').hidden=false;
   initialize();
-  unlock('timeline.bin').then(data=>{timeline=data;syncAnalysis()}).catch(()=>{
+  unlock('timeline.bin').then(data=>{timeline=data;prepareStops();syncAnalysis()}).catch(()=>{
     $('#linkError').textContent='解析データを開けませんでした。再読み込みしてください。';
   });
 };
@@ -139,7 +139,7 @@ $('#hearKeys').onclick=()=>{
   $('#hearKeys').textContent=keySound?'打鍵音 オン':'打鍵音 オフ';
   player.src?.keyVolume?.(tapVolume());
 };
-stepKeys(t=>{pause();seek(t)});
+stepKeys(t=>{pause();seekAcross(t)});
 let saved=45;
 volume.oninput=()=>{
   const v=Number(volume.value);
@@ -230,11 +230,110 @@ function options(){
   }
   person.value=String(view==='mean'?meanIndex:index);
 }
+let selected=-1,stops=[],details,detailLoad;
+const pick=$('#pausePick');
+function prepareStops(){
+  if(view!=='task'||!record||!timeline)return;
+  stops=timeline.records[index-1].stops;
+  pick.replaceChildren();
+  stops.forEach(([a,b],i)=>pick.add(new Option(clock(a)+' から '+(b-a).toFixed(1)+'秒の休止',String(i))));
+  $('#review').hidden=!stops.length;
+  if(!stops.length)return;
+  updateStop(now());
+  detailLoad??=unlock('cardio.bin').then(data=>{
+    details=data;
+    $('#findRate').hidden=false;
+    if(selected>=0)showDetails();
+  }).catch(()=>{detailLoad=null;if(selected>=0)$('#clipInfo').textContent='呼吸の推定値を読み込めませんでした。'});
+}
+function updateStop(t){
+  if(selected<0){
+    const next=stops.findIndex(([,b])=>b>=t-.6);
+    const target=next<0?stops.length-1:next;
+    if(pick.selectedIndex!==target)pick.selectedIndex=target;
+  }
+  $('#prevPause').disabled=pick.selectedIndex<=0;
+  $('#nextPause').disabled=pick.selectedIndex>=stops.length-1;
+}
+const blockStart=t=>30+20*Math.floor((t-30)/20);
+$('#findRate').onclick=async()=>{
+  const choices=timeline.records.flatMap(({stops},n)=>stops.flatMap(([,t],i)=>
+    details[n].rates[blockStart(t)]?[[n+1,i]]:[]));
+  if(!choices.length)return;
+  const [target,i]=choices.find(([n,i])=>n>index||(n===index&&i>selected))||choices[0];
+  pause();
+  if(index!==target){
+    index=target;meanIndex=index<=21?index:0;
+    const token=sequence+1;
+    await refresh();
+    if(token!==sequence||!record)return;
+  }
+  review(i,'stop',false);
+};
+function showDetails(){
+  const line=$('#clipInfo');
+  line.replaceChildren();
+  if(!details)return;
+  const [phase,prev,next]=details[index-1].events[selected];
+  const resume=stops[selected][1],left=blockStart(resume);
+  const bpm=details[index-1].rates[left];
+  const describe=s=>s==null?'判定保留':s.toFixed(2)+'秒';
+  const parts=['再開時は'+(phase==null?'位相不明':phase?'吐く途中（推定）':'吸う途中（推定）'),
+    '再開を含む一呼吸の前は'+describe(prev)+'、次は'+describe(next),
+    bpm?clock(left)+'〜'+clock(left+20)+' の心拍帯候補　約'+bpm+'回/分（心電図未検証）':'心拍帯は判定保留'];
+  for(const part of parts){
+    const span=document.createElement('span');span.textContent=part;line.append(span);
+  }
+}
+function clipMode(active){
+  $('#leaveClip').hidden=$('#clipInfo').hidden=!active;
+  $('#span').parentElement.hidden=active;
+  slider.setAttribute('aria-label',active?'休止前後の再生位置':'記録全体の再生位置');
+}
+function limits(){
+  slider.min=start;slider.max=end;
+  $('#total').textContent='/ '+clock(end);
+}
+async function review(i,from,autoplay=true){
+  if(i<0||i>=stops.length)return;
+  const token=sequence;
+  pause();
+  selected=pick.selectedIndex=i;
+  const [stop,resume]=stops[i];
+  start=Math.max(0,stop-4);end=Math.min(record.duration,resume+10);
+  marks=[[stop,'停止'],[resume,'再開']];
+  clipMode(true);limits();showDetails();updateStop(start);
+  offset=from==='restart'?resume:start;
+  paint(offset,true);sendTime(true);
+  if(!autoplay)return;
+  try{
+    await player.enable();
+    if(token===sequence&&selected===i)startAt(offset);
+  }catch{$('#audioError').textContent='音声の再生を開始できませんでした。'}
+}
+function leaveClip(t){
+  const playing=!!player.src;
+  pause();selected=-1;start=0;end=record.duration;marks=[];
+  clipMode(false);limits();offset=Math.min(end,Math.max(start,t));
+  paint(offset,true);sendTime(true);
+  if(playing&&offset<end)startAt(offset);
+}
+function seekAcross(t){
+  if(selected>=0&&(t<start||t>end))leaveClip(t);
+  else seek(t);
+}
+pick.onchange=()=>review(pick.selectedIndex,'stop',false);
+$('#prevPause').onclick=()=>review(pick.selectedIndex-1,'stop',!!player.src);
+$('#nextPause').onclick=()=>review(pick.selectedIndex+1,'stop',!!player.src);
+$('#fromStop').onclick=()=>review(pick.selectedIndex,'stop');
+$('#fromRestart').onclick=()=>review(pick.selectedIndex,'restart');
+$('#leaveClip').onclick=()=>leaveClip(now());
 async function refresh(at=0){
   const token=++sequence,resume=!!player.src;
   pause();
   record=cursor=null;
   inlineReplay=null;resetTyping();
+  selected=-1;stops=[];clipMode(false);$('#review').hidden=true;
   $('#typing').hidden=$('#waveHead').hidden=view!=='task';
   $('#inspect').disabled=true;
   $('#overviewStats').textContent='';
@@ -281,6 +380,7 @@ async function refresh(at=0){
     $('#total').textContent='/ '+clock(end);
     slider.min=start;slider.max=end;
     offset=Math.max(start,Math.min(at,end));
+    prepareStops();
     $('#loading').textContent='';
     play.disabled=slider.disabled=false;
     paint(offset,true);
@@ -295,7 +395,7 @@ function paint(t,force=false){
   if(view==='mean'){position(t);return}
   if(!record)return;
   if(force||!cursor||t<winStart||t>=winEnd){
-    const span=view==='story'?end-start:Number($('#span').value)||end-start;
+    const span=view==='story'||selected>=0?end-start:Number($('#span').value)||end-start;
     winStart=start+Math.floor(Math.max(0,Math.min(end-.001,t)-start)/span)*span;
     winStart=Math.max(start,Math.min(winStart,end-span));
     winEnd=Math.min(end,winStart+span);
@@ -303,6 +403,7 @@ function paint(t,force=false){
     syncAnalysis();
   }
   cursor(t);
+  if(selected<0&&stops.length)updateStop(t);
   if(inlineReplay){
     typing(t,inlineReplay,end);
     if(force)followCaret();
@@ -423,7 +524,7 @@ window.addEventListener('message',e=>{
     if(view==='mean'||(view==='story'&&(at<start||at>=end))){
       if(view==='mean'&&meanIndex===0)return;
       pause();view='task';$('#span').value='30';await refresh(at);
-    }else seek(at);
+    }else seekAcross(at);
     sendTime(true);
   };
   child.postMessage('linked',location.origin,[channel.port2]);

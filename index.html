@@ -9,8 +9,8 @@
 <title>ひと呼吸 — Shinkokyu</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="typing.css?v=7">
-<script src="score.js?v=7" type="module"></script>
+<link rel="stylesheet" href="typing.css?v=8">
+<script src="score.js?v=8" type="module"></script>
 </head>
 <body>
 <header>
@@ -83,6 +83,18 @@
 <svg id="trace" role="img" aria-label="胸の相対変位の時系列。クリックで再生位置を移動"></svg>
 </div>
 </div>
+<section id="review" aria-label="入力の休止と再開" hidden>
+<div class="reviewLine">
+<div><button id="prevPause" aria-label="前の休止">‹</button>
+<select id="pausePick" aria-label="休止の開始時刻と長さ"></select>
+<button id="nextPause" aria-label="次の休止">›</button></div>
+<div><button id="fromStop">停止の4秒前から再生</button>
+<button id="fromRestart">再開の一打から再生</button></div>
+<button id="leaveClip" hidden>全体に戻る</button>
+<button id="findRate" hidden title="別の記録も含め、候補のある次の再開場面へ移動します">心拍帯の候補がある場面へ →</button>
+</div>
+<p id="clipInfo" hidden></p>
+</section>
 <div class="scrub"><button id="back" aria-label="10秒戻る">−10s</button>
 <input type="range" id="seek" aria-label="記録全体の再生位置" min="0" max="1200" step="0.025" value="0">
 <button id="ahead" aria-label="10秒進む">+10s</button></div>

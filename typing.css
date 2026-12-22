@@ -1,3 +1,14 @@
+#review{margin:14px 0 4px;font-size:13px;font-variant-numeric:tabular-nums}
+.reviewLine,.reviewLine>div{display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
+.reviewLine{justify-content:center;column-gap:30px}
+.reviewLine>div:first-child{gap:0}
+#review button{color:var(--blue);min-height:36px}
+#review button:disabled{color:var(--dim);opacity:.45;cursor:default}
+#prevPause,#nextPause{font:22px Georgia,serif;width:32px}
+#review select{font:inherit;color:inherit;cursor:pointer;max-width:100%;background:transparent;border:0}
+#clipInfo{color:var(--dim);text-align:center;line-height:1.85;margin:5px auto;letter-spacing:.025em;text-wrap:balance}
+#clipInfo span{display:inline-block;margin:0 .65em}
+@media(max-width:480px){.reviewLine>div{gap:0 12px}#review{font-size:12px}}
 .paneHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
 .paneHead h2{font-size:18px;letter-spacing:.1em;margin:0;white-space:nowrap}
 .paneHead span{font-size:13px;color:var(--blue);font-variant-numeric:tabular-nums;text-align:right}
