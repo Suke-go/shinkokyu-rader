@@ -1,0 +1,110 @@
+:root{--paper:#f8f8f5;--ink:#222b37;--dim:#626b75;--line:#d9dcd9;--blue:#234e9b;--serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 "Helvetica Neue",Arial,"Yu Gothic Medium","Hiragino Kaku Gothic ProN",sans-serif;letter-spacing:.045em}
+button,select,input{color:inherit;font:inherit;background:none;border:0;padding:0;letter-spacing:inherit}
+button,select,summary,input[type=range]{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;transition:color .2s}
+button:hover,a{color:var(--blue)}
+button svg,label svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+header,.brand,nav,.intro,figcaption,.player,.modes,.level,#choose,#choose label,form{display:flex;align-items:center}
+header,figcaption,.intro{justify-content:space-between}
+header{height:98px;margin:0 5.2%;font-size:13px}
+.brand{gap:13px;letter-spacing:.025em;font:23px/1 Georgia,serif}
+nav{gap:22px}
+nav span{margin-left:8px;font-size:16px}
+#lock{width:40px}
+h1,h2,p,figure{margin:0}
+h1,h2{font:400 clamp(33px,3.5vw,52px)/1.45 var(--serif);letter-spacing:.18em}
+p{color:var(--dim)}
+#gate{display:grid;place-items:center;min-height:calc(90svh - 98px);text-align:center;padding:16px 0 48px}
+#gate>div{width:min(84vw,460px)}
+#gate h1{margin:28px 0 12px;text-indent:.18em}
+#gate p{font-size:13px;letter-spacing:.1em}
+#art{width:100%;stroke:var(--blue);fill:none}
+form{width:min(100%,310px);margin:54px auto 0;border-bottom:1px solid #929ca7}
+form:focus-within{border-color:var(--blue)}
+form input{width:100%;min-width:0;padding:12px 6px;outline:none;font-size:16px}
+form input::placeholder{font-size:13px;letter-spacing:.12em;color:var(--dim)}
+form button{color:var(--blue);width:48px}
+[role=alert]{color:#903e2f;font-size:13px}
+#error{height:28px;margin-top:12px}
+main{width:min(82%,1100px);margin:clamp(14px,4.5vh,72px) auto 48px}
+.intro{align-items:flex-end}
+.intro p{margin:8px 0 0 2px;letter-spacing:.13em}
+#readout{color:var(--blue);display:flex;gap:15px;align-items:baseline}
+#duration{font:400 clamp(70px,8.2vw,116px)/.9 "Times New Roman",serif;letter-spacing:-.045em}
+#readout span{font:18px var(--serif)}
+figure{margin:clamp(22px,5.6vh,75px) 0 0}
+#chart{display:block;width:100%;height:clamp(248px,39vh,480px);overflow:visible}
+#chart text{font:12px Arial,sans-serif;letter-spacing:.04em;fill:var(--dim)}
+#chart .tag{font-size:13px;fill:var(--blue);letter-spacing:.12em}
+figcaption{padding:16px 0 22px}
+#choose{gap:4px;margin-left:-10px}
+#choose button{width:40px}
+#choose label{position:relative}
+#choose label svg{width:13px;position:absolute;right:5px;pointer-events:none}
+select{appearance:none;height:44px;text-align:center;text-align-last:center;padding:0 23px 0 5px}
+.phases{display:flex;gap:32px;font-size:13px;color:var(--dim)}
+.phases b{font-size:16px;font-weight:400;color:var(--ink);margin-left:7px;font-variant-numeric:tabular-nums}
+.player{border-top:1px solid var(--line);padding-top:26px;gap:28px}
+#play{width:68px;height:68px;flex-shrink:0;background:var(--blue);border-radius:50%;color:white;transition:transform .2s}
+#play:hover{transform:scale(1.05)}
+#play:focus-visible{outline:1px solid var(--blue);outline-offset:4px}
+#play svg{fill:currentColor;stroke:none;width:25px;height:25px}
+.modes{gap:25px}
+.modes button{gap:9px;font-size:17px;letter-spacing:.02em;color:var(--dim);min-height:38px}
+.modes [aria-pressed=true]{color:var(--blue);box-shadow:inset 0 -1px var(--blue)}
+.modes svg{width:28px;height:18px}
+.sound p{font-size:13px;letter-spacing:.07em;margin-top:9px}
+.level{gap:8px;margin-left:auto}
+.level button{width:36px}
+input[type=range]{width:106px;height:36px;appearance:none;background:linear-gradient(#b8bfc4,#b8bfc4) center/100% 1px no-repeat;accent-color:var(--ink)}
+input[type=range]::-webkit-slider-thumb{appearance:none;height:11px;width:11px;background:var(--ink);border-radius:50%}
+dialog{color:var(--ink);background:var(--paper);max-width:min(92%,540px);max-height:85svh;padding:42px;border:none}
+dialog::backdrop{background:#17233d55}
+dialog p{line-height:1.95;margin:10px 0}
+dialog h2{font-size:26px}
+dialog h3,summary{font-size:15px;font-weight:500;margin:26px 0 6px}
+#close{position:absolute;right:14px;top:10px;width:44px;font-size:24px}
+@media(max-width:700px){
+ header{height:72px;margin:0 5%}
+ .brand{font-size:19px;gap:8px}
+ .brand img{width:32px}
+ nav{gap:3px;font-size:12px}
+ nav span{margin-left:4px}
+ #lock{width:32px}
+ main{width:88%;margin-top:4vh}
+ h1{font-size:30px}
+ .intro p{font-size:11px;letter-spacing:.04em;margin:6px 0 0}
+ #readout{gap:7px}
+ #duration{font-size:clamp(49px,14vw,78px)}
+ #readout span{font-size:14px}
+ figure{margin-top:30px}
+ #chart{height:clamp(222px,34svh,360px)}
+ figcaption{flex-direction:column-reverse;gap:15px;padding:10px 0 16px}
+ .phases{gap:25px;font-size:12px}
+ .phases b{font-size:14px}
+ #choose{gap:14px;margin:0}
+ .player{padding-top:15px;gap:12px;flex-wrap:wrap;justify-content:center}
+ #play{width:52px;height:52px}
+ .sound{display:contents}
+ .modes{gap:16px}
+ .modes button{gap:5px;font-size:15px;min-height:44px}
+ .modes svg{width:22px}
+ .level{margin:0}
+ .sound p{order:2;margin:0;font-size:12px;text-align:center}
+ .level{order:3;width:100%;justify-content:center}
+ dialog{padding:32px 24px}
+}
+@media(max-width:365px){.intro p{font-size:10px;letter-spacing:0} .brand{font-size:16px} .brand img{width:27px} .modes{gap:9px} #play{width:44px;height:44px}}
+@media(max-height:710px) and (max-width:700px){
+ header{height:58px}main{margin:12px auto}figure{margin-top:12px}
+ #chart{height:clamp(165px,31svh,216px)} figcaption{gap:6px;padding:4px 0 8px}
+ .player{gap:9px;padding-top:12px}
+}
+@media(max-height:780px) and (min-width:701px){
+ header{height:72px}main{margin:14px auto}figure{margin-top:21px}
+ #chart{height:clamp(188px,37vh,286px)}figcaption{padding:7px 0 12px}
+ .player{padding-top:17px}
+}

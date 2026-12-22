@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>ひと呼吸 — Shinkokyu</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="score.js" type="module"></script>
+</head>
+<body>
+<header>
+<div class="brand"><img src="mark.svg" alt="" width="42" height="32">Shinkokyu</div>
+<nav hidden><button id="about">この図について <span>＋</span></button><button id="lock" title="ロック" aria-label="ロック"><svg viewBox="0 0 24 24"><rect x="5.5" y="10" width="13" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></button></nav>
+</header>
+<section id="gate">
+<div>
+<svg id="art" viewBox="0 0 420 132" aria-hidden="true"></svg>
+<h1>ひと呼吸</h1>
+<p>タイピング中の呼吸を、線と音でたどる。</p>
+<form>
+<input type="password" id="key" autocomplete="current-password" placeholder="パスワード" aria-label="閲覧パスワード" required maxlength="128">
+<button aria-label="開く"><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+</form>
+<div role="alert" id="error"></div>
+</div>
+</section>
+<main hidden>
+<div class="intro">
+<div><h1>ひと呼吸</h1><p>タイピング中の平均呼吸周期</p></div>
+<div id="readout" aria-live="polite"><strong id="duration"></strong><span>秒</span></div>
+</div>
+<figure>
+<svg id="chart" role="img" aria-label="21人の平均呼吸波形を時間軸上で比較"></svg>
+<figcaption>
+<div id="choose">
+<button id="prev" aria-label="前の波形"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<label><select id="person" aria-label="呼吸を選択"></select><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></label>
+<button id="next" aria-label="次の波形"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+</div>
+<div class="phases"><span>吸う <b id="tin"></b></span><span>吐く <b id="tout"></b></span></div>
+</figcaption>
+</figure>
+<section class="player" aria-label="音で聴く">
+<button id="play" aria-label="再生"><svg viewBox="0 0 24 24"><path d="M7 4 21 12 7 20Z"/></svg></button>
+<div class="sound">
+<div class="modes">
+<button aria-pressed="true" id="attack"><svg viewBox="0 0 32 18"><path d="M1 15h4l1-13 3 13h11l1-10 3 10h7"/></svg>Attack</button>
+<button aria-pressed="false" id="flow"><svg viewBox="0 0 32 18"><path d="M1 9Q5-4 12 9T24 9Q28 2 31 8"/></svg>Flow</button>
+</div>
+<p id="hint">吸いきると高い音、吐ききると低い音。</p>
+</div>
+<div class="level"><button id="mute" aria-label="消音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button><input type="range" min="0" max="100" value="45" id="volume" aria-label="音量"></div>
+</section>
+<p role="alert" id="audioError"></p>
+</main>
+<dialog aria-labelledby="title">
+<button id="close" aria-label="閉じる">×</button>
+<h2 id="title">線と音の読み方</h2>
+<h3>一人につき、一本の線</h3>
+<p>日本語を転記する20分間の記録から、安静時の比較にも使えた21人を抽出しました。横軸は秒、縦軸は胸の相対的な動きです。薄い線は各人の平均。濃い線は選択中の一周期で、実際の長さで繰り返します。</p>
+<p>山が吸気の終わり、両端が呼気の終わりです。レーダーによる推定で、気流や肺活量は測っていません。番号は平均周期が短い順に振った表示用のものです。</p>
+<h3>音を聴き分ける</h3>
+<p>Attack は山と谷で短い音を鳴らします。Flow は線の傾きを音の高さに変えます。上りが急なほど高く、下りが急なほど低く、山と谷では同じ基準音に戻ります。</p>
+<p>速度と音高の対応は <a href="https://pubmed.ncbi.nlm.nih.gov/12570096/" target="_blank" rel="noopener noreferrer">Bruce N. Walker（2002）</a> を参考にしています。呼吸への応用と音域は本作で設計しました。</p>
+<details><summary>平均の求め方</summary><p>開始30秒後から終了5秒前までの、推定呼気末から次の呼気末までを対象にしました。体動、記録の欠落、画面フォーカスの切替を含む区間を除き、周期1.5秒超8秒未満、吸気・呼気が各0.35秒超の波形を使いました。</p><p>各人の吸気・呼気の長さを別々に平均しました。形は各相の時間と高さを揃えてから平均し、平均の長さに戻しました。全体では21人を等しく重み付けしています。秒数はそれぞれ小数第2位に丸めています。</p></details>
+</dialog>
+</body></html>
