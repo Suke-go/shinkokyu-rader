@@ -1,5 +1,6 @@
 import {Player} from './sound.js';
 import {parse,playTrace,plot,clock,lower} from './recording.js?v=3';
+import {stats,periods,within,describe} from './stats.js';
 const $=s=>document.querySelector(s);
 const svg=(parent,kind,attrs,txt='')=>{
   const node=document.createElementNS('http://www.w3.org/2000/svg',kind);
@@ -20,7 +21,7 @@ const player=new Player();
 let cryptoKey,guide;
 const encoder=new TextEncoder();
 async function unlock(name) {
-  const file=await fetch('./'+name+(name==='guide.bin'?'?v=3':''),{cache:'no-store'});
+  const file=await fetch('./'+name+(name==='guide.bin'?'?v=4':''),{cache:'no-store'});
   if(!file.ok)throw Error('missing record');
   const bytes=await file.arrayBuffer();
   const aes=await crypto.subtle.deriveKey({
@@ -53,11 +54,14 @@ form.onsubmit=async e=>{
   $('#gate').hidden=true;
   $('main').hidden=$('nav').hidden=false;
   initialize();
+  unlock('timeline.bin').then(data=>{timeline=data;syncAnalysis()}).catch(()=>{
+    $('#linkError').textContent='解析データを開けませんでした。再読み込みしてください。';
+  });
 };
 $('#about').onclick=()=>$('dialog').showModal();
 $('#close').onclick=()=>$('dialog').close();
-$('#lock').onclick=()=>{player.stop();location.reload()};
-window.addEventListener('pagehide',()=>{player.stop();key.value=''});
+$('#lock').onclick=()=>{closeAnalysis();player.stop();location.reload()};
+window.addEventListener('pagehide',()=>{closeAnalysis();player.stop();key.value=''});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 const current=()=>rows[person.selectedIndex];
@@ -198,7 +202,12 @@ function story(){
   $('#first').textContent=first;$('#second').textContent=second;
   $('#first').setAttribute('aria-pressed',String(!side));
   $('#second').setAttribute('aria-pressed',String(!!side));
-  $('#sample').textContent='比較例 '+(example+1)+' / '+pairs.length+'　 No. '+number(clip[0])+'　 '+clip[2];
+  $('#sample').textContent='実際の記録から　'+pairs.length+'組のうち'+(example+1)+'組目';
+  $('#exampleText').replaceChildren();
+  for(const part of clip[2].split(/(?=再開1秒後)/)){
+    const line=document.createElement('span');line.textContent=part;
+    $('#exampleText').append(line);
+  }
   index=clip[0];start=clip[1];end=start+seconds;marks=clip[3];
 }
 function options(){
@@ -214,6 +223,8 @@ async function refresh(at=0){
   const token=++sequence,resume=!!player.src;
   pause();
   record=cursor=null;
+  $('#inspect').disabled=true;
+  $('#overviewStats').textContent='';
   const mean=view==='mean',scene=view==='story';
   $('main').dataset.view=view;
   $('#story').hidden=!scene;
@@ -230,7 +241,7 @@ async function refresh(at=0){
   play.disabled=false;
   start=offset=0;marks=[];
   if(scene)story();else options();
-  if(mean){showMean();if(resume)startAt(0);return}
+  if(mean){showMean();syncAnalysis();if(resume)startAt(0);return}
   play.disabled=slider.disabled=true;
   trace.replaceChildren();trace.onclick=null;
   $('#loading').textContent='記録を読み込んでいます…';
@@ -275,11 +286,13 @@ function paint(t,force=false){
     winStart=Math.max(start,Math.min(winStart,end-span));
     winEnd=Math.min(end,winStart+span);
     cursor=plot(trace,record,winStart,winEnd,view==='rest'?null:guide.counts[index-1],marks,seek,pairedScale);
+    syncAnalysis();
   }
   cursor(t);
   slider.value=t;
   slider.setAttribute('aria-valuetext',clock(t));
   $('#clock').textContent=clock(t);
+  sendTime();
 }
 function icon(){
   play.setAttribute('aria-label',player.src?'一時停止':'再生');
@@ -358,3 +371,71 @@ for(const b of document.querySelectorAll('#views button'))b.onclick=()=>{
   view=b.dataset.view;
   refresh();
 };
+
+// The linked tab receives a selected anonymous recording, never the password or key.
+let timeline,child,port,lastSent=0,revision=0;
+const inspector=new URL('./analysis.html',location.href);
+function closeAnalysis(){
+  port?.postMessage({type:'lock'});
+  port?.close();port=null;
+  if(child&&!child.closed)child.close();
+  child=null;
+}
+$('#inspect').onclick=()=>{
+  $('#linkError').textContent='';
+  if(child&&!child.closed){child.focus();syncAnalysis();return}
+  child=window.open(inspector.href,'_blank');
+  if(!child)$('#linkError').textContent='ブラウザでこのページのポップアップを許可してください。';
+};
+window.addEventListener('message',e=>{
+  if(!child||e.origin!==location.origin||e.source!==child||e.data!=='timeline-ready')return;
+  if(child.location.href!==inspector.href)return;
+  port?.close();
+  const channel=new MessageChannel();
+  port=channel.port1;
+  port.onmessage=async({data})=>{
+    if(data.type!=='seek'||data.version!==revision||!Number.isFinite(data.at))return;
+    const at=data.at;
+    if(view==='mean'||(view==='story'&&(at<start||at>=end))){
+      if(view==='mean'&&meanIndex===0)return;
+      pause();view='task';$('#span').value='30';await refresh(at);
+    }else seek(at);
+    sendTime(true);
+  };
+  child.postMessage('linked',location.origin,[channel.port2]);
+  syncAnalysis();
+});
+function sendTime(force=false){
+  if(!port||child?.closed||!record)return;
+  if(!force&&performance.now()-lastSent<80)return;
+  lastSent=performance.now();
+  port.postMessage({type:'tick',at:now(),version:revision});
+}
+// A background tab may not repaint during playback.
+setInterval(()=>{if(port&&player.src&&record&&document.hidden)sendTime(true)},250);
+async function syncAnalysis(){
+  if(!timeline||(!record&&view!=='mean'))return;
+  const version=++revision;
+  const group=view==='mean'&&!meanIndex;
+  const kind=view==='rest'?'rest':'task';
+  const entry=timeline.records[index-1];
+  const a=view==='mean'?0:winStart,b=view==='mean'?1200:winEnd;
+  const averages=rows.slice(1).map(row=>row[0]);
+  const s=stats(group?averages:periods(within(entry[kind],a,b)));
+  const summary=view==='mean'&&!group?'作業20分の解析用周期　':'';
+  $('#overviewStats').textContent=view==='story'&&chapter===6?
+    '表示中の1分間に含まれる'+s.n+'回の呼吸のばらつきは、解析タブで確認できます。':summary+describe(s,group);
+  $('#inspect').disabled=false;
+  if(!port||child?.closed)return;
+  try{
+    if(!record&&!group&&!cache.has(index))cache.set(index,unlock('track-'+number(index)+'.bin'));
+    const wave=group?null:record||(await cache.get(index)).task;
+    if(version!==revision||!port)return;
+    port.postMessage({type:'view',version,group,kind,averages,index:group?0:index,
+      a,b,at:view==='mean'?0:now(),entry:group?null:entry,wave,marks,
+      title:view==='story'?guide.findings[chapter].name:'',profiles:timeline.profiles,lag:timeline.lag});
+  }catch{
+    cache.delete(index);
+    $('#linkError').textContent='解析タブに記録を送れませんでした。もう一度お試しください。';
+  }
+}

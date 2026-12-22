@@ -1,0 +1,222 @@
+import {stats,periods,within,describe,fmt} from './stats.js';
+import {plot,clock} from './recording.js?v=3';
+import {groupView} from './group.js';
+const $=s=>document.querySelector(s);
+const blue='#234e9b', gray='#77899d',clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const follow=$('#follow'),overview=$('#overviewPlot'),trace=$('#detail'),time=$('#time');
+let port,data,begin,end,at,cursor,events,selected=-1,sync=true,wide=0;
+const source=window.opener;
+function reset(){
+  port?.close();
+  document.body.replaceChildren();
+  location.replace('./analysis.html?locked#locked');
+}
+if(source&&!location.hash){
+  window.addEventListener('message',e=>{
+    if(e.source!==source||e.origin!==location.origin||e.data!=='linked'||!e.ports[0]||port)return;
+    port=e.ports[0];
+    port.onmessage=({data:msg})=>{
+      if(msg.type==='lock'){reset();return}
+      if(msg.type==='view'){
+        if(data&&msg.version<=data.version)return;
+        const changed=!data||msg.kind!==data.kind||msg.index!==data.index||msg.title!==data.title||msg.group!==data.group;
+        if(!sync&&!changed){
+          data.version=msg.version;data.at=msg.at;
+          data.a=msg.a;data.b=msg.b;data.marks=msg.marks;
+          return;
+        }
+        data=msg;receive(changed);
+      }else if(msg.type==='tick'&&msg.version===data?.version&&!data.group){
+        data.at=msg.at;
+        if(sync){
+          if(data.at<begin||data.at>end)move(data.at);
+          focusTime(data.at);
+        }
+      }
+    };
+  });
+  source.postMessage('timeline-ready',location.origin);
+  setInterval(()=>{if(source.closed)reset()},750);
+}
+$('#return').onclick=()=>{if(source&&!source.closed)source.focus();else location.href='./'};
+window.onpageshow=e=>{if(e.persisted)reset()};
+function mode(value){
+  sync=value;
+  follow.setAttribute('aria-pressed',String(sync));
+  follow.textContent=sync?'再生位置に連動中':'再生位置に戻る';
+}
+function receive(changed){
+  $('#waiting').hidden=true;
+  $('main').hidden=false;
+  $('#timeline').hidden=data.group;
+  $('#distribution').toggleAttribute('hidden',!data.group);
+  mode(true);
+  if(changed)groupView(data);
+  if(data.group){groupMeans();return}
+  const rest=data.kind==='rest';
+  $('#origin').textContent='記録 '+String(data.index).padStart(2,'0')+'　'+(rest?'安静時':'タイピング中')+(data.title?'　／　'+data.title:'');
+  time.max=data.wave.duration;
+  $('#kind').closest('label').hidden=rest;
+  if(rest)$('#kind').value='large';
+  else if(changed)$('#kind').value=data.title==='大きな呼吸'?'large':'restart';
+  $('#legend').textContent=rest?'丸は呼吸の山と谷、灰色は体動の可能性を示します。':'下の棒は0.2秒ごとの打鍵数です。薄い帯は2秒以上の休止、▲と▼は変換の開始と終了を示します。';
+  $('#scope').textContent='範囲の両端に収まった完全な周期だけを集計します。解析用タイムラインと同じく、推定吸気の途中にある基準点から次の基準点までを一呼吸としました。山と谷を結ぶ平均波形とは周期の区切りが異なります。安静時の基準には終了前3分間を使います。気流や肺活量の測定値ではありません。';
+  begin=data.a;end=data.b;at=data.at;
+  $('#width').value=String(Math.abs(end-begin-data.wave.duration)<.002?0:Math.round(end-begin));
+  listEvents();draw();
+}
+function listEvents(){
+  const r=data.entry,type=$('#kind').value;
+  if(type==='large')events=r[data.kind].filter(c=>c[2]>=2).map(c=>c[0]);
+  else if(['restart','stop'].includes(type))events=r.stops.map(q=>q[type==='restart'?1:0]);
+  else events=r.punctuation.filter(q=>q[1]===(type==='period'?2:1)).map(q=>q[0]);
+  selected=-1;
+  $('#ordinal').textContent=events.length+'件';
+  $('#previous').disabled=$('#nextEvent').disabled=!events.length;
+}
+function choose(step){
+  if(!events.length)return;
+  if(selected<0){
+    selected=events.findIndex(t=>t>=at);
+    if(selected<0)selected=events.length;
+    if(step<0)selected--;
+  }else selected+=step;
+  selected=(selected+events.length)%events.length;
+  mode(false);move(events[selected]);
+  $('#ordinal').textContent=(selected+1)+' / '+events.length;
+}
+$('#previous').onclick=()=>choose(-1);
+$('#nextEvent').onclick=()=>choose(1);
+$('#kind').onchange=()=>{listEvents();choose(1)};
+follow.onclick=()=>{if(sync)mode(false);else receive(false)};
+$('#width').onchange=()=>{mode(false);move(at)};
+time.oninput=()=>{mode(false);move(+time.value)};
+overview.onclick=e=>{mode(false);move(data.wave.duration*e.offsetX/overview.clientWidth)};
+$('#send').onclick=()=>{
+  port.postMessage({type:'seek',at,version:data.version});
+  mode(true);source.focus();
+};
+function move(t){
+  const duration=data.wave.duration;
+  const width=Math.min(duration,Number($('#width').value)||duration);
+  at=clamp(t,0,duration);
+  begin=clamp(at-width/2,0,duration-width);
+  end=begin+width;draw();
+}
+function add(svg,type,attrs,txt=''){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',type);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+  el.textContent=txt;svg.append(el);return el;
+}
+function text(svg,x,y,txt,cls=''){
+  return add(svg,'text',{x,y,'text-anchor':'middle',class:cls},txt);
+}
+function drawOverview(){
+  const w=overview.clientWidth,scale=window.devicePixelRatio||1;
+  overview.width=w*scale;overview.height=40*scale;
+  const ctx=overview.getContext('2d');ctx.scale(scale,scale);
+  const X=t=>w*t/data.wave.duration;
+  ctx.fillStyle='#9eafc6';
+  if(data.kind==='task'){
+    for(let j=0;j<data.entry.bins.length;j+=40){
+      let n=0;
+      for(let i=j;i<j+40;i++)n+=data.entry.bins[i]||0;
+      ctx.fillRect(X(j/20),38,X(2)+.2,-Math.min(34,n*2));
+    }
+  }else for(const [a,b] of data.entry.rest)ctx.fillRect(X(a),38,Math.max(1,X(b-a)-1),-Math.min(34,4*(b-a)));
+  ctx.fillStyle='#234e9b22';ctx.fillRect(X(begin),0,X(end-begin),40);
+  ctx.fillStyle=blue;ctx.fillRect(X(begin),0,X(end-begin),2);
+}
+function focusTime(t){
+  at=clamp(t,begin,end);
+  cursor(at);
+  const cycle=data.entry[data.kind].find(([a,b])=>a<=at&&at<b);
+  const pos=clock(at)+'　'+(cycle?'この一息は '+fmt(cycle[1]-cycle[0])+' 秒':'周期を判定できない位置');
+  $('#readoutText').textContent=pos;
+}
+function draw(){
+  const {entry,kind,wave}=data,task=kind==='task';
+  const r=within(entry[kind],begin,end);
+  const s=stats(periods(r));
+  $('#heading').textContent=clock(begin)+' 〜 '+clock(end)+' の呼吸';
+  $('#summary').textContent=describe(s);
+  time.value=(begin+end)/2;
+  drawOverview();
+  const counts=task?Array.from({length:Math.ceil(entry.bins.length/4)},(_,i)=>entry.bins.slice(i*4,i*4+4).reduce((a,b)=>a+b,0)):null;
+  cursor=plot(trace,wave,begin,end,counts,data.marks,t=>{mode(false);focusTime(t)});
+  const w=trace.clientWidth,h=trace.clientHeight,L=w<540?32:45,R=w-18;
+  const X=t=>L+(R-L)*(t-begin)/(end-begin);
+  if(task&&end-begin<=120){
+    for(const [a,b] of entry.stops){
+      if(b<=begin||a>=end)continue;
+      const x=X(Math.max(a,begin));
+      add(trace,'rect',{x,y:29,width:X(Math.min(b,end))-x,height:h-52,fill:'#234e9b0e'});
+    }
+    if(end-begin<61)entry.ime.forEach((times,i)=>{
+      for(const t of times)if(t>=begin&&t<end){
+        text(trace,X(t),h-(i?53:59),i?'▼':'▲','ime');
+      }
+    });
+  }
+  const y=task?h-76:h-36;
+  for(const [a,b] of r){
+    if(X(b)-X(a)<34)continue;
+    const label=text(trace,X((a+b)/2),y,fmt(b-a,1)+'s');
+    label.setAttribute('stroke','#f8f8f5');label.setAttribute('stroke-width',4);label.setAttribute('paint-order','stroke');
+  }
+  focusTime(at);
+  $('#statsHeading').textContent='一息ごとの長さとばらつき';
+  const rows=[['表示区間',s]];
+  if(begin>.001||end<wave.duration-.002)rows.push([task?'作業全体':'安静全体',stats(periods(entry[kind]))]);
+  if(task&&data.index<=21)rows.push(['安静3分',stats(periods(within(entry.rest,entry.restDuration-180,entry.restDuration)))]);
+  showTable(rows,false);
+  $('#caution').textContent=[s.n<4?'この区間の呼吸が少ないため、ばらつきは参考値です。表示幅を広げると、より多くの呼吸を比較できます。':'',
+    data.index>21?'安静記録の一部に欠測があるため、安静時との比較から外しています。':'',
+    '波形を押すとその時刻に固定できます。'].filter(Boolean).join(' ');
+}
+function showTable(rows,group){
+  const labels=['対象',group?'人数':'検出数','平均','中央値','標準偏差','分散','変動係数'];
+  if(!group)labels.push('毎分換算');
+  const body=rows.map(([name,s])=>[name,s.n?s.n+(group?'人':'回'):'未検出',...[s.mean,s.median,s.sd,s.variance,s.cv,...(group?[]:[s.rate])].map((x,i)=>
+    Number.isFinite(x)?fmt(x,i>=4?1:2)+['秒','秒','秒','秒²','%','回'][i]:'—')]);
+  const cells=[labels,...body],mobile=window.innerWidth<850;
+  const result=mobile?labels.map((_,i)=>cells.map(row=>row[i])):cells;
+  $('#tableHeader').replaceChildren();$('#tableBody').replaceChildren();
+  for(const [i,row] of result.entries()){
+    const tr=document.createElement('tr');
+    row.forEach((v,j)=>{
+      const td=document.createElement(i&&j?'td':'th');
+      if(!i||!j)td.scope=i?'row':'col';
+      td.textContent=v;tr.append(td);
+    });
+    $(i?'#tableBody':'#tableHeader').append(tr);
+  }
+}
+function groupMeans(){
+  const s=stats(data.averages);
+  $('#origin').textContent='21人の平均波形';
+  $('#heading').textContent='人によって、一息の長さはどう違うか';
+  $('#summary').textContent=describe(s,true);
+  $('#statsHeading').textContent='個人ごとの平均周期のばらつき';
+  $('#scope').textContent='「平均」で使った各人の平均周期を1人につき1個使い、21人を等しく扱います。丸は1人分の平均です。タイピング中や安静時に切り替えると、一人の中でのばらつきを確認できます。';
+  $('#caution').textContent='ここでの標準偏差と分散は、人と人の差を表します。';
+  showTable([['作業中',s]],true);
+  const svg=$('#distribution');svg.replaceChildren();
+  const w=svg.clientWidth,x=v=>23+(w-46)*(v-2)/3.5;
+  const used=[];
+  data.averages.forEach(v=>{
+    const px=x(v);
+    let k=0;
+    while(used[k]>px-14)k++;
+    used[k]=px;
+    add(svg,'circle',{cx:px,cy:125-k*14,r:5.4,fill:blue});
+  });
+  for(let i=2;i<=5;i++)text(svg,x(i),157,i+' 秒');
+  add(svg,'line',{x1:x(s.mean),x2:x(s.mean),y1:36,y2:137,stroke:gray,'stroke-dasharray':'3 4'});
+  text(svg,x(s.mean),23,'平均 '+fmt(s.mean)+' 秒','tag');
+}
+window.addEventListener('resize',()=>{
+  if(!data||wide===innerWidth)return;
+  wide=innerWidth;
+  if(data.group)groupMeans();else draw();
+});

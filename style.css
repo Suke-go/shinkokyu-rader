@@ -123,6 +123,18 @@ main[data-view=story] .scrub{margin:3px 0 10px}
 .pair{justify-content:space-between;margin:14px 0 7px}
 #example{color:var(--dim);font-size:13px}
 #sample{font-size:13px;font-variant-numeric:tabular-nums}
+#story #sample{font-size:12px}
+#exampleText{max-width:68em;font-size:14px;line-height:1.8;color:var(--ink)}
+#exampleText span{display:block}
+#measure{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#overviewStats{font-size:13px;line-height:1.75}
+#inspect{color:var(--blue);font-size:13px;min-height:36px;white-space:nowrap}
+@media(max-width:700px){
+ #exampleText{font-size:13px}
+ #measure{gap:0;margin-top:5px}
+ #overviewStats{font-size:12px}
+ #inspect{font-size:12px}
+}
 @media(max-width:700px){
  main[data-view]{margin-top:6px}
  main[data-view] figure{margin-top:8px}

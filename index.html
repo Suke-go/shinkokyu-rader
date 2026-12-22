@@ -8,8 +8,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>ひと呼吸 — Shinkokyu</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=3">
-<script src="score.js?v=3" type="module"></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script src="score.js?v=4" type="module"></script>
 </head>
 <body>
 <header>
@@ -59,8 +59,11 @@
 <p id="uncertainty"></p>
 </details>
 <div class="pair"><div><button id="first"></button><button id="second"></button></div><button id="example">別の例へ →</button></div>
-<div id="context"><p id="sample"></p><button id="expand">前後を聴く ↗</button></div>
+<div id="context"><p id="sample"></p><button id="expand">前後を聴く</button></div>
+<p id="exampleText"></p>
 </section>
+<div id="measure"><p id="overviewStats" aria-live="off"></p><button id="inspect" disabled>解析を別タブで開く ↗</button></div>
+<p role="alert" id="linkError"></p>
 <figure>
 <svg id="chart" role="img" aria-label="21人の平均呼吸波形を時間軸上で比較"></svg>
 <div id="record" hidden>

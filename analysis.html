@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>ひと呼吸 ｜ 呼吸と打鍵の解析</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="analysis.css">
+<script type="module" src="analysis.js"></script>
+</head>
+<body>
+<header><div class="brand"><img src="mark.svg" alt="" width="42" height="32">Shinkokyu</div><button id="return">聴く画面へ ↗</button></header>
+<section id="waiting"><p>「ひと呼吸」でパスワードを入力し、「解析を別タブで開く」を選んでください。</p><a href="./">ひと呼吸を開く</a></section>
+<main hidden>
+<p id="origin"></p>
+<h1 id="heading"></h1>
+<p id="summary"></p>
+<div id="timeline">
+<div class="toolbar">
+<label>表示幅 <select id="width"><option value="10">10秒</option><option value="30">30秒</option><option value="60">1分</option><option value="120">2分</option><option value="0">全体</option></select></label>
+<label>移動先 <select id="kind"><option value="restart">再開</option><option value="stop">停止</option><option value="large">大きな呼吸</option><option value="period">句点の後</option><option value="comma">読点の後</option></select></label>
+<div><button id="previous" aria-label="前のイベント">←</button><span id="ordinal"></span><button id="nextEvent" aria-label="次のイベント">→</button></div>
+<button id="follow" aria-pressed="true">再生位置に連動中</button>
+</div>
+<canvas id="overviewPlot" aria-label="全記録の中の表示位置。押して移動"></canvas>
+<input id="time" type="range" min="0" step=".025" aria-label="解析区間の中心">
+<svg id="detail" role="img" aria-label="胸の動き、一息ごとの秒数、打鍵の密度と変換の時刻"></svg>
+<div class="toolbar"><p id="readoutText"></p><button id="send">聴く画面でこの位置を開く ↗</button></div>
+<p id="legend"></p>
+</div>
+<svg id="distribution" hidden role="img" aria-label="21人の一人ごとの平均呼吸周期"></svg>
+<h2 id="statsHeading"></h2>
+<div id="tableWrap"><table><thead id="tableHeader"></thead><tbody id="tableBody"></tbody></table></div>
+<p id="caution"></p>
+<details id="methodNote"><summary>計算方法と数値の読み方</summary>
+<p>平均は一息の長さの合計を呼吸の数で割った値です。中央値は短い順に並べた中央の値です。呼吸数は60を平均周期（秒）で割った毎分の換算値です。</p>
+<p>分散は各周期と平均の差を二乗して合計し、個数から1を引いた値で割ります。単位は秒²です。分散の平方根が標準偏差で、秒単位で一息ごとのばらつきが読めます。変動係数は標準偏差を平均で割り、100を掛けた値です。2件未満のとき、ばらつきは表示しません。</p>
+<p id="scope"></p>
+</details>
+<details id="collective">
+<summary>全記録の時間変化を調べる</summary>
+<div class="toolbar"><label>基準 <select id="anchor"><option value="restart">停止後の再開</option><option value="stop">停止直前</option><option value="sentence_end">句点の確定</option><option value="sentence_start">句点後の打鍵</option><option value="lag">打鍵速度との相互相関</option></select></label>
+<label>指標 <select id="signal"></select></label></div>
+<canvas id="groupPlot" aria-label="参加者ごとに集計した前後8秒の変化"></canvas>
+<input type="range" id="lagIndex" min="0" max="160" value="80" aria-label="時差">
+<p id="groupText"></p><p id="note"></p>
+</details>
+</main>
+</body></html>
