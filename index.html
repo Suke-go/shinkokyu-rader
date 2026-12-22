@@ -8,8 +8,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>ひと呼吸 — Shinkokyu</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script src="score.js" type="module"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="score.js?v=2" type="module"></script>
 </head>
 <body>
 <header>
@@ -20,7 +20,7 @@
 <div>
 <svg id="art" viewBox="0 0 420 132" aria-hidden="true"></svg>
 <h1>ひと呼吸</h1>
-<p>タイピング中の呼吸を、線と音でたどる。</p>
+<p>安静時とタイピング中の呼吸を、線と音でたどる。</p>
 <form>
 <input type="password" id="key" autocomplete="current-password" placeholder="パスワード" aria-label="閲覧パスワード" required maxlength="128">
 <button aria-label="開く"><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
@@ -30,11 +30,35 @@
 </section>
 <main hidden>
 <div class="intro">
-<div><h1>ひと呼吸</h1><p>タイピング中の平均呼吸周期</p></div>
+<div><h1>ひと呼吸</h1></div>
 <div id="readout" aria-live="polite"><strong id="duration"></strong><span>秒</span></div>
+<div id="timer" hidden><strong id="clock">00:00</strong><span id="total"></span></div>
 </div>
+<div id="views" role="group" aria-label="表示する記録">
+<button data-view="story" aria-pressed="true">5つの場面</button>
+<button data-view="task" aria-pressed="false">タイピング中</button>
+<button data-view="rest" aria-pressed="false">安静時</button>
+<button data-view="mean" aria-pressed="false">平均</button>
+</div>
+<section id="story">
+<details id="overview"><summary>全体のまとめ　打鍵の速さと、入力を区切るタイミング</summary>
+</details>
+<div id="chapters" role="group" aria-label="場面"></div>
+<h2 id="finding"></h2>
+<p id="result"></p>
+<details id="method"><summary>比較の方法と限界</summary><p></p></details>
+<div class="pair"><div><button id="first"></button><button id="second"></button></div><button id="example">別の例へ →</button></div>
+<div id="context"><p id="sample"></p><button id="expand">前後を聴く ↗</button></div>
+</section>
 <figure>
 <svg id="chart" role="img" aria-label="21人の平均呼吸波形を時間軸上で比較"></svg>
+<div id="record" hidden>
+<p id="loading" role="status"></p>
+<svg id="trace" role="img" aria-label="胸の相対変位の時系列。クリックで再生位置を移動"></svg>
+<div class="scrub"><button id="back" aria-label="10秒戻る">−10s</button>
+<input type="range" id="seek" aria-label="記録全体の再生位置" min="0" max="1200" step="0.025" value="0">
+<button id="ahead" aria-label="10秒進む">+10s</button></div>
+</div>
 <figcaption>
 <div id="choose">
 <button id="prev" aria-label="前の波形"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
@@ -42,7 +66,12 @@
 <button id="next" aria-label="次の波形"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 </div>
 <div class="phases"><span>吸う <b id="tin"></b></span><span>吐く <b id="tout"></b></span></div>
+<div id="tools" hidden>
+<label>表示幅<select id="span" aria-label="表示幅"><option value="10">10秒</option><option value="30" selected>30秒</option><option value="60">1分</option><option value="0">全体</option></select></label>
+<label>再生速度<select id="speed" aria-label="再生速度"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+</div>
 </figcaption>
+<p id="warning" hidden>安静時の一部にフレームの欠落があります。平均の集計対象外です。</p>
 </figure>
 <section class="player" aria-label="音で聴く">
 <button id="play" aria-label="再生"><svg viewBox="0 0 24 24"><path d="M7 4 21 12 7 20Z"/></svg></button>
@@ -60,9 +89,17 @@
 <dialog aria-labelledby="title">
 <button id="close" aria-label="閉じる">×</button>
 <h2 id="title">線と音の読み方</h2>
-<h3>一人につき、一本の線</h3>
+<h3>入力の区切りと呼吸</h3>
+<p>キーストローク研究の階層的な処理モデルを参考に、個々のキーを操作する時間と、複数の打鍵を続けて次の入力へ移る時機を分けて調べました。</p>
+<p>「5つの場面」の文章は集団の探索的な分析結果です。波形は個別の比較例で、逆の傾向になる場合もあります。下の縦線は0.2秒ごとの打鍵数で、長いほど多く、文字そのものは含みません。分析用の周期と音のための山・谷は検出方法が異なります。</p>
+<p>参考にした研究　<a href="https://pubmed.ncbi.nlm.nih.gov/20919783/" target="_blank" rel="noreferrer">打鍵の階層的制御</a> ／ <a href="https://www.nature.com/articles/s41467-019-13967-9" target="_blank" rel="noreferrer">呼吸と自発的な運動開始</a></p>
+<h3>タイピング中の平均の一呼吸</h3>
 <p>日本語を転記する20分間の記録から、安静時の比較にも使えた21人を抽出しました。横軸は秒、縦軸は胸の相対的な動きです。薄い線は各人の平均。濃い線は選択中の一周期で、実際の長さで繰り返します。</p>
 <p>山が吸気の終わり、両端が呼気の終わりです。レーダーによる推定で、気流や肺活量は測っていません。番号は平均周期が短い順に振った表示用のものです。</p>
+<h3>一息ずつ、記録の順に</h3>
+<p>「タイピング中」と「安静時」では、レーダーから抽出した約40 Hzの呼吸波形を、周期ごとに平均せずに表示します。縦軸は基準位置からの胸の変位（mm）で、表示範囲に合わせて目盛りを変えます。横軸は開始からの経過時間です。気流や呼吸音の録音ではありません。</p>
+<p>作業前の安静記録は時刻から仮対応させました。No. 01〜21 は平均と共通の番号です。No. 22・23 は安静時にフレームの欠落があり、平均から外した記録です。</p>
+<p>波形を押すとその位置に移動します。下のバーは比較例では抜粋区間、通し再生では記録全体を示します。濃い点は推定吸気末、白い点は推定呼気末です。灰色は体動の可能性がある区間、空白は未計測・欠測で、いずれも音を休みます。無音が息止めを意味するとは限りません。</p>
 <h3>音を聴き分ける</h3>
 <p>Attack は山と谷で短い音を鳴らします。Flow は線の傾きを音の高さに変えます。上りが急なほど高く、下りが急なほど低く、山と谷では同じ基準音に戻ります。</p>
 <p>速度と音高の対応は <a href="https://pubmed.ncbi.nlm.nih.gov/12570096/" target="_blank" rel="noopener noreferrer">Bruce N. Walker（2002）</a> を参考にしています。呼吸への応用と音域は本作で設計しました。</p>

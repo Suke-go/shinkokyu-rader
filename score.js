@@ -1,4 +1,5 @@
 import {Player} from './sound.js';
+import {parse,playTrace,plot,clock} from './recording.js';
 const $=s=>document.querySelector(s);
 const svg=(parent,kind,attrs,txt='')=>{
   const node=document.createElementNS('http://www.w3.org/2000/svg',kind);
@@ -16,13 +17,19 @@ for(let i=0;i<26;i++){
 const key=$('#key'),form=$('form'),chart=$('#chart'),person=$('#person');
 let rows, mode='attack', dot, mapX, mapY, frame, offset=0;
 const player=new Player();
-async function unlock(password,bytes) {
-  const cryptoKey=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+let cryptoKey,guide;
+const encoder=new TextEncoder();
+async function unlock(name) {
+  const file=await fetch('./'+name,{cache:'no-store'});
+  if(!file.ok)throw Error('missing record');
+  const bytes=await file.arrayBuffer();
   const aes=await crypto.subtle.deriveKey({
     name:'PBKDF2',salt:bytes.slice(0,16),iterations:800000,hash:'SHA-256'
   },cryptoKey,{name:'AES-GCM',length:256},false,['decrypt']);
-  const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},aes,bytes.slice(28));
-  return JSON.parse(new TextDecoder().decode(result));
+  const options={name:'AES-GCM',iv:bytes.slice(16,28)};
+  if(name!=='score.bin')options.additionalData=encoder.encode(name);
+  const result=await crypto.subtle.decrypt(options,aes,bytes.slice(28));
+  return name.startsWith('track-')?parse(result):JSON.parse(new TextDecoder().decode(result));
 }
 form.onsubmit=async e=>{
   e.preventDefault();
@@ -31,12 +38,13 @@ form.onsubmit=async e=>{
   button.disabled=true;
   $('#error').textContent='';
   try {
-    const file=await fetch('./score.bin',{cache:'no-store'});
-    if(!file.ok) throw Error();
-    const data=await unlock(key.value.trim(),await file.arrayBuffer());
+    cryptoKey=await crypto.subtle.importKey('raw',encoder.encode(key.value.trim()),'PBKDF2',false,['deriveKey']);
+    const data=await unlock('score.bin');
+    guide=await unlock('guide.bin');
     const avg=data[0].map((_,i)=>data.reduce((sum,r)=>sum+r[i],0)/data.length);
     rows=[avg,...data].map(r=>r.map((x,i)=>i<2?x:x/1000));
   } catch(err) {
+    cryptoKey=null;
     $('#error').textContent=err.name==='OperationError'?'パスワードが違います。':'読み込めません。通信とブラウザをご確認ください。';
     key.select();
     return;
@@ -44,10 +52,7 @@ form.onsubmit=async e=>{
   key.value='';
   $('#gate').hidden=true;
   $('main').hidden=$('nav').hidden=false;
-  rows.forEach((r,i)=>person.add(new Option(i?'No. '+String(i).padStart(2,'0')+'　'+r[0].toFixed(2)+' 秒':(rows.length-1)+'人の平均',String(i))));
-  select(0);
-  new ResizeObserver(draw).observe(chart);
-  $('#play').focus({preventScroll:true});
+  initialize();
 };
 $('#about').onclick=()=>$('dialog').showModal();
 $('#close').onclick=()=>$('dialog').close();
@@ -56,19 +61,14 @@ window.addEventListener('pagehide',()=>{player.stop();key.value=''});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 const current=()=>rows[person.selectedIndex];
-function select(i){
-  person.selectedIndex=(i+rows.length)%rows.length;
+function showMean(){
   const [duration,top]=current();
   $('#duration').textContent=duration.toFixed(2);
   $('#tin').textContent=top.toFixed(2)+' 秒';
   $('#tout').textContent=(duration-top).toFixed(2)+' 秒';
   offset=0;
-  if(player.src) player.start(current(),mode);
   draw();
 }
-person.onchange=()=>select(person.selectedIndex);
-$('#prev').onclick=()=>select(person.selectedIndex-1);
-$('#next').onclick=()=>select(person.selectedIndex+1);
 
 function point(row,u){
   const [period,top]=row;
@@ -118,36 +118,12 @@ function position(t){
   dot.setAttribute('cx',mapX(t));
   dot.setAttribute('cy',a[1]+(b[1]-a[1])*f);
 }
-function animate(){
-  position(player.position);
-  frame=requestAnimationFrame(animate);
-}
-$('#play').onclick=async()=>{
-  const btn=$('#play');
-  try{
-    if(player.src){
-      offset=player.position;
-      player.stop();
-      cancelAnimationFrame(frame);
-    }else{
-      btn.disabled=true;
-      await player.enable();
-      player.start(current(),mode,offset);
-      animate();
-    }
-    $('#audioError').textContent='';
-    btn.setAttribute('aria-label',player.src?'一時停止':'再生');
-    $('#play path').setAttribute('d',player.src?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4 21 12 7 20Z');
-  }catch{
-    $('#audioError').textContent='音声を開始できませんでした。ブラウザの音声設定をご確認ください。';
-  }finally{btn.disabled=false}
-};
 for(const id of ['attack','flow']) $('#'+id).onclick=()=>{
   if(mode===id)return;
   mode=id;
   for(const b of document.querySelectorAll('.modes button'))b.setAttribute('aria-pressed',String(b.id===mode));
   $('#hint').textContent=mode==='attack'?'吸いきると高い音、吐ききると低い音。':'上りが急なほど高く、下りが急なほど低く。';
-  if(player.src)player.start(current(),mode,player.position);
+  if(player.src)startAt(now());
 };
 const volume=$('#volume');
 let saved=45;
@@ -160,3 +136,183 @@ volume.oninput=()=>{
 };
 $('#mute').onclick=()=>{volume.value=Number(volume.value)?0:saved;volume.oninput()};
 volume.oninput();
+const trace=$('#trace'),slider=$('#seek'),play=$('#play');
+const cache=new Map(),number=i=>String(i).padStart(2,'0');
+let view='story',chapter=0,example=0,side=0,index=1,record,start=0,end=0,marks=[],sequence=0;
+let cursor,winStart=0,winEnd=0,meanIndex=0;
+const now=()=>!player.src?offset:view==='mean'?player.position:player.src.elapsed;
+function initialize(){
+  for(const text of guide.overview){
+    const p=document.createElement('p');p.textContent=text;$('#overview').append(p);
+  }
+  guide.findings.forEach(([name],i)=>{
+    const b=document.createElement('button');
+    b.textContent=number(i+1)+'　'+name;
+    b.onclick=()=>{chapter=i;example=side=0;refresh()};
+    $('#chapters').append(b);
+  });
+  new ResizeObserver(()=>{
+    if(view==='mean')draw();
+    else if(record)paint(now(),true);
+  }).observe($('figure'));
+  refresh();
+}
+function story(){
+  const [title,claim,result,first,second,method]=guide.findings[chapter];
+  const pairs=guide.pairs[chapter],clip=pairs[example][side];
+  $('#finding').textContent=claim;
+  $('#result').textContent=result;
+  $('#method p').textContent=method;
+  [...$('#chapters').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===chapter)));
+  $('#first').textContent=first;$('#second').textContent=second;
+  $('#first').setAttribute('aria-pressed',String(!side));
+  $('#second').setAttribute('aria-pressed',String(!!side));
+  $('#sample').textContent='比較例 '+(example+1)+' / '+pairs.length+'　 No. '+number(clip[0])+'　 '+clip[2];
+  index=clip[0];start=clip[1];end=start+(chapter===3?10:30);marks=clip[3];
+}
+function options(){
+  person.replaceChildren();
+  if(view==='mean')person.add(new Option('21人の平均','0'));
+  for(let i=1;i<=(view==='mean'?21:23);i++){
+    const suffix=view==='mean'?'　'+rows[i][0].toFixed(2)+' 秒':'';
+    person.add(new Option('No. '+number(i)+suffix,String(i)));
+  }
+  person.value=String(view==='mean'?meanIndex:index);
+}
+async function refresh(at=0){
+  const token=++sequence,resume=!!player.src;
+  pause();
+  record=cursor=null;
+  const mean=view==='mean',scene=view==='story';
+  $('main').dataset.view=view;
+  $('#story').hidden=!scene;
+  $('#readout').hidden=!mean;
+  $('#timer').hidden=mean||scene;
+  chart.style.display=mean?'block':'none';
+  $('#record').hidden=mean;
+  $('.phases').hidden=!mean;
+  $('#tools').hidden=mean||scene;
+  $('figcaption').hidden=scene;
+  $('#warning').hidden=true;
+  $('#audioError').textContent='';
+  for(const b of document.querySelectorAll('#views button'))b.setAttribute('aria-pressed',String(b.dataset.view===view));
+  play.disabled=false;
+  start=offset=0;marks=[];
+  if(scene)story();else options();
+  if(mean){showMean();if(resume)startAt(0);return}
+  play.disabled=slider.disabled=true;
+  trace.replaceChildren();trace.onclick=null;
+  $('#loading').textContent='記録を読み込んでいます…';
+  $('#clock').textContent='00:00';$('#total').textContent='';
+  try{
+    if(!cache.has(index))cache.set(index,unlock('track-'+number(index)+'.bin'));
+    const pair=await cache.get(index);
+    if(token!==sequence)return;
+    record=view==='rest'?pair.rest:pair.task;
+    if(!scene)end=record.duration;
+    $('#warning').hidden=index<=21;
+    $('#total').textContent='/ '+clock(end);
+    slider.min=start;slider.max=end;
+    offset=Math.max(start,Math.min(at,end));
+    $('#loading').textContent='';
+    play.disabled=slider.disabled=false;
+    paint(offset,true);
+    if(resume)startAt(offset);
+  }catch(err){
+    if(token!==sequence)return;
+    cache.delete(index);
+    $('#loading').textContent='読み込めませんでした。もう一度場面を選択してください。';
+  }
+}
+function paint(t,force=false){
+  if(view==='mean'){position(t);return}
+  if(!record)return;
+  if(force||!cursor||t<winStart||t>=winEnd){
+    const span=view==='story'?end-start:Number($('#span').value)||end-start;
+    winStart=start+Math.floor(Math.max(0,Math.min(end-.001,t)-start)/span)*span;
+    winStart=Math.max(start,Math.min(winStart,end-span));
+    winEnd=Math.min(end,winStart+span);
+    cursor=plot(trace,record,winStart,winEnd,view==='rest'?null:guide.counts[index-1],marks,seek);
+  }
+  cursor(t);
+  slider.value=t;
+  slider.setAttribute('aria-valuetext',clock(t));
+  $('#clock').textContent=clock(t);
+}
+function icon(){
+  play.setAttribute('aria-label',player.src?'一時停止':'再生');
+  $('#play path').setAttribute('d',player.src?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4 21 12 7 20Z');
+}
+function pause(){
+  offset=now();
+  player.stop();cancelAnimationFrame(frame);icon();
+}
+function tick(){
+  if(!player.src)return;
+  const t=now();
+  paint(t);
+  if(view!=='mean'&&t>=end){pause();offset=end;return}
+  frame=requestAnimationFrame(tick);
+}
+function startAt(t){
+  cancelAnimationFrame(frame);
+  if(view==='mean')player.start(current(),mode,t);
+  else playTrace(player,record,mode,t>=end-.001?start:t,end,view==='story'?1:Number($('#speed').value));
+  tick();icon();
+}
+play.onclick=async()=>{
+  if(player.src){pause();return}
+  const token=sequence;
+  play.disabled=true;
+  try{
+    await player.enable();
+    if(token===sequence)startAt(offset);
+  }catch{
+    $('#audioError').textContent='音声を開始できませんでした。ブラウザの音声設定をご確認ください。';
+  }finally{if(token===sequence)play.disabled=false}
+};
+function seek(t){
+  if(!record)return;
+  const resume=!!player.src;
+  pause();
+  offset=Math.min(end,Math.max(start,t));
+  paint(offset);
+  if(resume&&offset<end)startAt(offset);
+}
+let resumeDrag=false;
+slider.oninput=()=>{
+  if(player.src){resumeDrag=true;pause()}
+  seek(+slider.value);
+};
+slider.onchange=()=>{
+  if(resumeDrag&&offset<end)startAt(offset);
+  resumeDrag=false;
+};
+$('#back').onclick=()=>seek(now()-10);$('#ahead').onclick=()=>seek(now()+10);
+$('#span').onchange=()=>paint(now(),true);
+$('#speed').onchange=()=>{if(player.src)startAt(now())};
+$('#first').onclick=()=>{side=0;refresh()};
+$('#second').onclick=()=>{side=1;refresh()};
+$('#example').onclick=()=>{example=(example+1)%guide.pairs[chapter].length;refresh()};
+$('#expand').onclick=()=>{
+  const at=now();
+  view='task';
+  $('#span').value='30';
+  $('#speed').value='1';
+  refresh(at);
+};
+function changePerson(){
+  if(view==='mean'){meanIndex=+person.value;if(meanIndex)index=meanIndex}
+  else{index=+person.value;meanIndex=index<=21?index:0}
+  refresh();
+}
+person.onchange=changePerson;
+for(const [id,step] of [['prev',-1],['next',1]])$('#'+id).onclick=()=>{
+  person.selectedIndex=(person.selectedIndex+step+person.length)%person.length;
+  changePerson();
+};
+for(const b of document.querySelectorAll('#views button'))b.onclick=()=>{
+  pause();
+  view=b.dataset.view;
+  refresh();
+};
