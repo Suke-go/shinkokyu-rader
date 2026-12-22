@@ -9,27 +9,48 @@ let port,data,begin,end,at,cursor,events,selected=-1,sync=true,wide=0;
 const source=window.opener;
 const player=new Player(),listen=$('#listen'),voice=$('#voice'),rate=$('#rate');
 const keyLevel=()=>(+$('#tapGain').value/100)**1.6;
-let frame,request=0,shown;
+let frame,request=0,shown,editIndex=0,documentText='';
+const copy=$('#copy'),caret=$('#caret');
+function followCaret(){
+  const y=caret.offsetTop;
+  if(y<copy.scrollTop+2||y+caret.offsetHeight+12>copy.scrollTop+copy.clientHeight){
+    copy.scrollTop=y-copy.clientHeight*.65;
+  }
+}
+function renderDocument(replay,ms){
+  const {edits,source}=replay;
+  // Backward seeks rebuild from anonymized edits. Forward playback applies only new edits.
+  if(editIndex&&edits[editIndex-1][0]>ms){editIndex=0;documentText=''}
+  while(editIndex<edits.length&&edits[editIndex][0]<=ms){
+    const edit=edits[editIndex++];
+    if(edit.length===3)continue;
+    const [, , ,from,removed]=edit;
+    const insert=edit.slice(5).map(i=>i===-1?'\n':i===-2?'·':source[i]).join('');
+    documentText=documentText.slice(0,from)+insert+documentText.slice(from+removed);
+  }
+  const state=edits[editIndex-1];
+  if(shown!==state){
+    shown=state;
+    const [,pos,pending]=state||[0,0,0];
+    $('#confirmed').textContent=documentText.slice(0,pos);
+    $('#pending').textContent='·'.repeat(pending);
+    $('#after').textContent=documentText.slice(pos);
+    followCaret();
+  }
+  return state?.[2];
+}
 $('#breathGain').oninput=()=>player.volume(+$('#breathGain').value);
 $('#tapGain').oninput=()=>player.src?.keyVolume(keyLevel());
 function typing(t){
   if(!data.replay)return;
-  const {keys,frames}=data.replay,ms=Math.floor(t*1000+.0001);
+  const {keys}=data.replay,ms=Math.floor(t*1000+.0001);
   const j=lower(keys,ms+1)-1,age=ms-keys[j];
-  let a=0,b=frames.length;
-  while(a<b){const m=(a+b)>>>1;if(frames[m][0]<=ms)a=m+1;else b=m}
-  const state=frames[a-1];
-  if(shown!==state){
-    shown=state;
-    const [,left,right,hidden,pending]=state||[0,0,0,0,0];
-    $('#confirmed').textContent=data.replay.source.slice(left,right)+'·'.repeat(hidden);
-    $('#pending').textContent='·'.repeat(pending);
-  }
-  $('#caret').classList.toggle('hit',age<80);
+  const pending=renderDocument(data.replay,ms);
+  caret.classList.toggle('hit',age<80);
   const restart=j>0&&keys[j]-keys[j-1]>=2000;
   const gap=(keys[j+1]??data.wave.duration*1000)-keys[j];
   const activity=j<0?'入力前':gap>=2000&&age>=100?'休止 '+(age/1000).toFixed(1)+' 秒':
-    restart&&age<600?'入力を再開':state?.[4]?'変換中':age<500?'打鍵中':'打鍵の合間';
+    restart&&age<600?'入力を再開':pending?'変換中':age<500?'打鍵中':'打鍵の合間';
   if($('#activity').textContent!==activity)$('#activity').textContent=activity;
 }
 function stop(){
@@ -67,6 +88,10 @@ async function startPlayback(from){
   }
 }
 listen.onclick=()=>player.src?stop():startPlayback(at);
+window.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||e.repeat||!data||data.group||e.target.closest('button,select,input,summary'))return;
+  e.preventDefault();listen.click();
+});
 $('#rewind').onclick=()=>startPlayback(begin);
 voice.onchange=rate.onchange=()=>{if(player.src)startPlayback(player.src.elapsed)};
 function jump(t,center=true){
@@ -132,13 +157,14 @@ function receive(changed){
   const rest=data.kind==='rest';
   $('#typing').hidden=$('#tapLabel').hidden=$('#typingNote').hidden=rest;
   if(changed)voice.value=data.mode;
-  shown=null;
+  $('#waveTitle').textContent=rest?'呼吸':'呼吸と打鍵';
+  shown=null;editIndex=0;documentText='';
   $('#origin').textContent='記録 '+String(data.index).padStart(2,'0')+'　'+(rest?'安静時':'タイピング中')+(data.title?'　／　'+data.title:'');
   time.max=data.wave.duration;
   $('#kind').closest('label').hidden=rest;
   if(rest)$('#kind').value='large';
   else if(changed)$('#kind').value=data.title==='大きな呼吸'?'large':'restart';
-  $('#legend').textContent=rest?'丸は呼吸の山と谷、灰色は体動の可能性を示します。':'下の棒は0.2秒ごとの打鍵数です。薄い帯は2秒以上の休止、▲と▼は変換の開始と終了を示します。';
+  $('#legend').textContent=rest?'丸は呼吸の山と谷、灰色は体動の可能性を示します。':'波形の下の棒は0.2秒ごとの打鍵数です。薄い帯は2秒以上の休止、▲と▼は変換の開始と終了を示します。';
   $('#scope').textContent='範囲の両端に収まった完全な周期だけを集計します。解析用タイムラインと同じく、推定吸気の途中にある基準点から次の基準点までを一呼吸としました。山と谷を結ぶ平均波形とは周期の区切りが異なります。安静時の基準には終了前3分間を使います。気流や肺活量の測定値ではありません。';
   begin=data.a;end=data.b;at=data.at;
   $('#width').value=String(Math.abs(end-begin-data.wave.duration)<.002?0:Math.round(end-begin));
@@ -219,7 +245,7 @@ function draw(){
   const {entry,kind,wave}=data,task=kind==='task';
   const r=within(entry[kind],begin,end);
   const s=stats(periods(r));
-  $('#heading').textContent=clock(begin)+' 〜 '+clock(end)+' の呼吸';
+  $('#heading').textContent=clock(begin)+' 〜 '+clock(end)+(task?' の入力と呼吸':' の呼吸');
   $('#summary').textContent=describe(s);
   time.value=(begin+end)/2;
   drawOverview();
@@ -246,6 +272,7 @@ function draw(){
     label.setAttribute('stroke','#f8f8f5');label.setAttribute('stroke-width',4);label.setAttribute('paint-order','stroke');
   }
   focusTime(at);
+  if(task)followCaret();
   $('#statsHeading').textContent='一息ごとの長さとばらつき';
   const rows=[['表示区間',s]];
   if(begin>.001||end<wave.duration-.002)rows.push([task?'作業全体':'安静全体',stats(periods(entry[kind]))]);
@@ -297,7 +324,7 @@ function groupMeans(){
   text(svg,x(s.mean),23,'平均 '+fmt(s.mean)+' 秒','tag');
 }
 window.addEventListener('resize',()=>{
-  if(!data||wide===innerWidth)return;
-  wide=innerWidth;
+  if(!data||wide===innerWidth+'x'+innerHeight)return;
+  wide=innerWidth+'x'+innerHeight;
   if(data.group)groupMeans();else draw();
 });

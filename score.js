@@ -21,7 +21,7 @@ const player=new Player();
 let cryptoKey,guide;
 const encoder=new TextEncoder();
 async function unlock(name) {
-  const file=await fetch('./'+name+(name==='guide.bin'?'?v=4':''),{cache:'no-store'});
+  const file=await fetch('./'+name+(name==='guide.bin'?'?v=4':name==='replay.bin'?'?v=6':''),{cache:'no-store'});
   if(!file.ok)throw Error('missing record');
   const bytes=await file.arrayBuffer();
   const aes=await crypto.subtle.deriveKey({
@@ -376,7 +376,7 @@ for(const b of document.querySelectorAll('#views button'))b.onclick=()=>{
 // The linked tab receives a selected anonymous recording, never the password or key.
 let timeline,child,port,lastSent=0,revision=0;
 let replayPromise;
-const inspector=new URL('./analysis.html?v=5',location.href);
+const inspector=new URL('./analysis.html?v=6',location.href);
 function closeAnalysis(){
   port?.postMessage({type:'lock'});
   port?.close();port=null;
